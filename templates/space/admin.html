@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}教室管理{% endblock %}
+
+{% block content %}
+<h2>教室管理</h2>
+<p><a href="/space/admin/new">＋新增教室</a></p>
+<p><a href="/space/">返回公開教室清單</a></p>
+
+<ul>
+  {% for room in rooms %}
+    <li>
+      {{ room.code }}｜{{ room.name }}
+      <a href="/space/{{ room.id }}">查看詳細資訊</a>
+    </li>
+  {% else %}
+    <li>目前沒有教室資料。</li>
+  {% endfor %}
+</ul>
+{% endblock %}

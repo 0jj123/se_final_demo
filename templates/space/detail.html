@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ room.code }}｜教室詳細資訊
+{% endblock %}
+
+{% block head %}
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/pannellum@2.5.7/build/pannellum.css"
+>
+
+<style>
+  .room-detail {
+    background: white;
+    padding: 24px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+  }
+
+  .room-detail dt {
+    font-weight: bold;
+    margin-top: 16px;
+  }
+
+  .room-detail dd {
+    margin: 6px 0 0;
+    overflow-wrap: anywhere;
+  }
+
+  .description {
+    white-space: pre-wrap;
+  }
+
+  #panorama {
+    width: 100%;
+    height: 400px;
+    background: #eee;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<p><a href="/space/">← 返回教室清單</a></p>
+
+<article class="room-detail">
+  <h2>{{ room.code }}｜{{ room.name }}</h2>
+
+  <dl>
+    <dt>樓層</dt>
+    <dd>
+      {{ room.floor if room.floor is not none else "未提供" }}
+    </dd>
+
+    <dt>容納人數</dt>
+    <dd>
+      {% if room.capacity is not none %}
+        {{ room.capacity }} 人
+      {% else %}
+        未提供
+      {% endif %}
+    </dd>
+
+    <dt>教室說明</dt>
+    <dd class="description">{{ room.description or "暫無說明" }}</dd>
+  </dl>
+
+  <h3>360 全景瀏覽</h3>
+
+  {% if room.pano_url %}
+    <p>可使用滑鼠拖曳觀看四周，使用左側按鈕縮放或全螢幕。</p>
+    <div id="panorama"></div>
+  {% else %}
+    <p>這間教室尚未提供全景照片。</p>
+  {% endif %}
+</article>
+{% endblock %}
+
+{% block scripts %}
+{% if room.pano_url %}
+<script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.7/build/pannellum.js"></script>
+
+<script>
+  // tojson 將資料庫中的圖片網址安全地轉為 JavaScript 字串
+  const panoramaUrl = {{ room.pano_url | tojson }};
+
+  pannellum.viewer("panorama", {
+    type: "equirectangular",
+    panorama: panoramaUrl,
+    autoLoad: true
+  });
+</script>
+{% endif %}
+{% endblock %}
