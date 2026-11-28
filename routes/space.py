@@ -1,7 +1,9 @@
 from pydantic import BaseModel, Field
-from fastapi import APIRouter, Request, Depends, HTTPException
+from fastapi import APIRouter, Request, Depends, HTTPException, Form
+from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
-from psycopg.errors import UniqueViolation
+from psycopg import sql
+from psycopg.errors import UniqueViolation, ForeignKeyViolation
 from urllib.parse import urlsplit
 
 from db import getDB
@@ -113,6 +115,7 @@ async def admin_rooms(
         {
             "user": user,
             "rooms": rooms,
+            "notice": request.session.pop("room_notice", None),
         },
     )
 
@@ -264,3 +267,107 @@ async def update_room(
         raise HTTPException(status_code=409, detail="這個教室編號已存在，請使用其他編號")
 
     return {"id": updated["id"], "message": "教室修改成功"}
+
+
+async def room_has_records(conn, room_id: int):
+    """檢查指向 rooms 的外鍵紀錄，包括會連帶刪除的關聯。"""
+    cursor = await conn.execute(
+        """
+        SELECT n.nspname AS schema_name, t.relname AS table_name,
+          ARRAY(
+            SELECT a.attname
+            FROM unnest(c.conkey) WITH ORDINALITY AS k(attnum, position)
+            JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum
+            ORDER BY k.position
+          ) AS child_columns,
+          ARRAY(
+            SELECT a.attname
+            FROM unnest(c.confkey) WITH ORDINALITY AS k(attnum, position)
+            JOIN pg_attribute a ON a.attrelid = c.confrelid AND a.attnum = k.attnum
+            ORDER BY k.position
+          ) AS parent_columns
+        FROM pg_constraint c
+        JOIN pg_class t ON t.oid = c.conrelid
+        JOIN pg_namespace n ON n.oid = t.relnamespace
+        WHERE c.contype = 'f' AND c.confrelid = 'rooms'::regclass
+        """
+    )
+    constraints = await cursor.fetchall()
+    for constraint in constraints:
+        conditions = [
+            sql.SQL("linked.{} = target.{}").format(sql.Identifier(child), sql.Identifier(parent))
+            for child, parent in zip(constraint["child_columns"], constraint["parent_columns"], strict=True)
+        ]
+        if not conditions:
+            raise HTTPException(status_code=409, detail="無法確認教室的資料關聯，已停止刪除")
+        query = sql.SQL(
+            "SELECT 1 FROM {}.{} AS linked JOIN rooms AS target ON {} WHERE target.id = %s LIMIT 1"
+        ).format(
+            sql.Identifier(constraint["schema_name"]),
+            sql.Identifier(constraint["table_name"]),
+            sql.SQL(" AND ").join(conditions),
+        )
+        related = await conn.execute(query, (room_id,))
+        if await related.fetchone():
+            return True
+    return False
+
+
+def room_delete_response(request: Request, room, error="", status_code=200):
+    return templates.TemplateResponse(
+        request,
+        "space/delete.html",
+        {
+            "user": get_current_user(request),
+            "room": room,
+            "csrf_token": csrf_token(request),
+            "error": error,
+        },
+        status_code=status_code,
+    )
+
+
+@router.get("/admin/rooms/{room_id}/delete")
+async def delete_room_page(request: Request, room_id: int, conn=Depends(getDB)):
+    require_login(request, roles=("admin",))
+    cursor = await conn.execute(
+        "SELECT id, code, name FROM rooms WHERE id = %s", (room_id,)
+    )
+    room = await cursor.fetchone()
+    if room is None:
+        raise HTTPException(status_code=404, detail="找不到這間教室")
+    return room_delete_response(request, room)
+
+
+@router.post("/admin/rooms/{room_id}/delete")
+async def delete_room(
+    request: Request,
+    room_id: int,
+    token: str = Form(...),
+    confirm_code: str = Form(..., min_length=1, max_length=20),
+    conn=Depends(getDB),
+):
+    require_login(request, roles=("admin",))
+    check_csrf(request, token)
+    try:
+        async with conn.transaction():
+            cursor = await conn.execute(
+                "SELECT id, code, name FROM rooms WHERE id = %s FOR UPDATE", (room_id,)
+            )
+            room = await cursor.fetchone()
+            if room is None:
+                raise HTTPException(status_code=404, detail="教室不存在或已被刪除")
+            if confirm_code != room["code"]:
+                return room_delete_response(request, room, "確認編號不一致，尚未刪除教室。", 400)
+            if await room_has_records(conn, room_id):
+                return room_delete_response(
+                    request, room, "這間教室已有借用、排課或其他關聯紀錄，不能刪除。", 409
+                )
+            await conn.execute("DELETE FROM rooms WHERE id = %s", (room_id,))
+        await conn.commit()
+    except ForeignKeyViolation:
+        await conn.rollback()
+        return room_delete_response(request, room, "這間教室仍有關聯紀錄，不能刪除。", 409)
+
+    request.session["room_notice"] = "已刪除教室：" + room["code"] + "｜" + room["name"]
+    return RedirectResponse("/space/admin/rooms", status_code=303)
