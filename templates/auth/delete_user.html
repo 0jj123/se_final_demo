@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}確認刪除帳號{% endblock %}
+{% block head %}
+<style>
+  .delete-box { max-width: 560px; padding: 24px; background: white; border: 1px solid #ddd; border-radius: 8px; }
+  .delete-box form, .delete-box label { display: grid; gap: 12px; }
+  .delete-box input, .delete-box button { padding: 10px; font: inherit; }
+  .delete-box button { background: #b42318; color: white; border: 0; cursor: pointer; }
+</style>
+{% endblock %}
+{% block content %}
+<section class="delete-box">
+  <h2>確認刪除帳號</h2>
+  <p>準備刪除：<strong>{{ account.username }}</strong></p>
+  <p>這會永久移除此帳號，無法從網頁復原。若帳號已有使用紀錄，系統會阻止刪除。</p>
+  <form action="/admin/users/{{ account.id }}/delete" method="post">
+    <input type="hidden" name="token" value="{{ csrf_token }}">
+    <label>請重新輸入要刪除的帳號名稱
+      <input name="confirm_username" maxlength="50" autocomplete="off" required>
+    </label>
+    <button type="submit">確認永久刪除</button>
+  </form>
+  <p><a href="/admin/users">取消，返回帳號審核</a></p>
+</section>
+{% endblock %}
