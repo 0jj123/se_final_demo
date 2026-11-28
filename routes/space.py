@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.templating import Jinja2Templates
 
 from db import getDB
-from routes.auth import get_current_user
+from routes.auth import get_current_user, require_login
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
@@ -84,5 +84,31 @@ async def detail(
         {
             "user": get_current_user(request),
             "room": room,
+        },
+    )
+
+@router.get("/admin/rooms")
+async def admin_rooms(
+    request: Request,
+    conn=Depends(getDB),
+):
+    # 後端檢查：只有管理員可以使用
+    user = require_login(request, roles=("admin",))
+
+    cursor = await conn.execute(
+        """
+        SELECT id, code, name, floor, capacity
+        FROM rooms
+        ORDER BY code
+        """
+    )
+    rooms = await cursor.fetchall()
+
+    return templates.TemplateResponse(
+        request,
+        "space/admin.html",
+        {
+            "user": user,
+            "rooms": rooms,
         },
     )
