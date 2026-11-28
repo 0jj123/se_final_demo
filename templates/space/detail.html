@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ room.code }}｜教室詳細資訊
+{% endblock %}
+
+{% block head %}
+<style>
+  .room-detail {
+    background: white;
+    padding: 24px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+  }
+
+  .room-detail dt {
+    font-weight: bold;
+    margin-top: 16px;
+  }
+
+  .room-detail dd {
+    margin: 6px 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<p><a href="/space/">← 返回教室清單</a></p>
+
+<article class="room-detail">
+  <h2>{{ room.code }}｜{{ room.name }}</h2>
+
+  <dl>
+    <dt>樓層</dt>
+    <dd>{{ room.floor if room.floor is not none else "未提供" }}</dd>
+
+    <dt>容納人數</dt>
+    <dd>
+      {% if room.capacity is not none %}
+        {{ room.capacity }} 人
+      {% else %}
+        未提供
+      {% endif %}
+    </dd>
+
+    <dt>教室說明</dt>
+    <dd>{{ room.description or "暫無說明" }}</dd>
+  </dl>
+</article>
+{% endblock %}
