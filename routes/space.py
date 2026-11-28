@@ -8,9 +8,12 @@ from urllib.parse import urlsplit
 
 from db import getDB
 from routes.auth import get_current_user, require_login, csrf_token, check_csrf
+from routes.space_map import router as map_router
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
+# 固定的 /map 路由需先註冊，避免被 /{room_id} 當成教室編號。
+router.include_router(map_router)
 
 
 @router.get("/")

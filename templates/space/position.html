@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}設定教室位置｜{{ room.code }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/space-map.css">{% endblock %}
+{% block content %}
+<h2>設定位置：{{ room.code }}｜{{ room.name }}</h2>
+<p><a href="/space/admin/rooms">取消，返回教室管理</a></p>
+{% if map %}
+<p>目前樓層：{{ map.label }}。請在平面圖的教室區塊點一下，再按「儲存位置」。也可用下方座標欄位微調。</p>
+<div class="map-toolbar">
+  <button type="button" data-map-zoom="1">適合寬度</button>
+  <button type="button" data-map-zoom="1.5">放大150%</button>
+  <button type="button" data-map-zoom="2">放大200%</button>
+</div>
+<div class="map-scroll position-editor">
+  <div class="map-canvas" id="mapCanvas">
+    <img src="{{ map.image }}" alt="點擊管理學院{{ map.label }}平面圖，選擇教室位置">
+    <span id="positionPin" class="map-pin" hidden>{{ room.code }}</span>
+  </div>
+</div>
+<form id="positionForm" data-room-id="{{ room.id }}" data-floor="{{ room.floor }}">
+  <input name="token" type="hidden" value="{{ csrf_token }}">
+  <div class="position-fields">
+    <label>水平座標（%）<input id="mapX" type="number" min="0" max="100" step="any" value="{{ room.map_x if has_position else '' }}" required></label>
+    <label>垂直座標（%）<input id="mapY" type="number" min="0" max="100" step="any" value="{{ room.map_y if has_position else '' }}" required></label>
+  </div>
+  <div class="position-controls">
+    <button id="savePosition" type="submit">儲存位置</button>
+    <button id="clearPosition" type="button">清除位置標記</button>
+  </div>
+</form>
+<p id="positionMessage" role="status"></p>
+<p class="map-note">尚未儲存的點選不會更動資料。教室樓層變更後，需在新樓層重新設定位置。</p>
+<p class="map-note">圖源：<a href="{{ map_source }}" target="_blank" rel="noopener">管理學院官方樓層平面圖</a>。</p>
+{% else %}
+<p>這間教室的樓層尚未設定，或不在已提供的樓層中。請先把樓層設為 -1（B1）或 1～5。</p>
+<p><a href="/space/admin/rooms/{{ room.id }}/edit">修改教室樓層</a></p>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if map %}<script src="/static/js/space-map.js"></script>{% endif %}{% endblock %}

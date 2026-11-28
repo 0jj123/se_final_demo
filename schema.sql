@@ -26,3 +26,11 @@ CREATE TABLE IF NOT EXISTS rooms (
 -- ===== 模組二：預約借用 =====
 
 -- ===== 模組三：排課 =====
+
+-- ===== 模組一：管院平面圖位置 =====
+-- 僅新增欄位，不清空、不覆蓋既有教室資料。可重複執行。
+ALTER TABLE rooms
+  ADD COLUMN IF NOT EXISTS map_x DOUBLE PRECISION CHECK (map_x BETWEEN 0 AND 100),
+  ADD COLUMN IF NOT EXISTS map_y DOUBLE PRECISION CHECK (map_y BETWEEN 0 AND 100),
+  ADD COLUMN IF NOT EXISTS map_floor INTEGER CHECK (map_floor IN (-1, 1, 2, 3, 4, 5));
+

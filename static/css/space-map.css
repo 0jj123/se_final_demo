@@ -1,0 +1,21 @@
+.floor-links, .map-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0; }
+.floor-links a { padding: 8px 12px; border: 1px solid #bbc8d8; border-radius: 5px; background: white; color: #203b60; text-decoration: none; }
+.floor-links a[aria-current="page"] { background: #203b60; color: white; }
+.map-toolbar button { padding: 8px 12px; font: inherit; cursor: pointer; }
+.map-scroll { overflow: auto; max-height: 78vh; border: 1px solid #b8c5d8; background: white; }
+.map-canvas { position: relative; width: 100%; min-width: 900px; }
+.map-canvas img { display: block; width: 100%; height: auto; }
+.map-pin { position: absolute; transform: translate(-50%, -100%); z-index: 2; border: 2px solid white; border-radius: 6px; padding: 5px 9px; background: #b42318; color: white; font: bold 14px system-ui, sans-serif; text-decoration: none; white-space: nowrap; box-shadow: 0 1px 5px #0006; }
+.map-pin::after { content: ""; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: 6px solid transparent; border-top-color: #b42318; }
+.map-pin.selected { background: #174ea6; outline: 3px solid #f5b800; }
+.map-pin.selected::after { border-top-color: #174ea6; }
+.map-pin:focus-visible { outline: 3px solid #f5b800; }
+.map-note { color: #52647c; line-height: 1.7; }
+.position-editor .map-canvas { cursor: crosshair; }
+.position-editor .map-pin { pointer-events: none; }
+.position-controls { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+.position-controls button { padding: 10px 16px; font: inherit; cursor: pointer; }
+.map-room-list { line-height: 2; }
+.position-fields { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.position-fields label { display: grid; gap: 5px; }
+.position-fields input { padding: 8px; width: 130px; font: inherit; }
