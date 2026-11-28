@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}登出{% endblock %}
+{% block content %}
+<h2>登出帳號</h2>
+<p>目前登入：{{ user.username }}</p>
+<form action="/logout" method="post">
+  <input type="hidden" name="token" value="{{ csrf_token }}">
+  <button type="submit">確認登出</button>
+</form>
+<p><a href="/">返回首頁</a></p>
+{% endblock %}
