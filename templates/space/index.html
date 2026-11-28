@@ -47,6 +47,7 @@
 
 {% block content %}
 <h2>管院空間查詢</h2>
+<p><a href="/space/map">查看管院平面圖與教室位置</a></p>
 {% if user and user.role == "admin" %}
   <p><a href="/space/admin/rooms">進入教室管理</a></p>
 {% endif %}

@@ -7,6 +7,7 @@
 {% if notice %}<p role="status">{{ notice }}</p>{% endif %}
 <p><a href="/space/admin/new">＋新增教室</a></p>
 <p><a href="/space/">返回公開教室清單</a></p>
+<p><a href="/space/map">查看管院平面圖</a></p>
 
 <ul>
   {% for room in rooms %}
@@ -14,6 +15,7 @@
       {{ room.code }}｜{{ room.name }}
       <a href="/space/{{ room.id }}">查看詳細資訊</a>
       <a href="/space/admin/rooms/{{ room.id }}/edit">修改</a>
+      <a href="/space/admin/rooms/{{ room.id }}/position">設定平面圖位置</a>
       <a href="/space/admin/rooms/{{ room.id }}/delete" style="color: #b42318;">刪除</a>
     </li>
   {% else %}

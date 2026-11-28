@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}管院平面圖｜{{ map.label }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/space-map.css">{% endblock %}
+{% block content %}
+<h2>管理學院平面圖</h2>
+<p><a href="/space/">返回教室查詢</a>{% if user and user.role == 'admin' %} · <a href="/space/admin/rooms">教室管理與位置設定</a>{% endif %}</p>
+<div class="floor-links" aria-label="選擇樓層">
+  {% for floor_number, info in floor_maps.items() %}
+  <a href="/space/map?floor={{ floor_number }}" {% if floor_number == floor %}aria-current="page"{% endif %}>{{ info.label }}</a>
+  {% endfor %}
+</div>
+<h3>{{ map.label }}</h3>
+<p class="map-note">紅色標記可點擊查看教室資訊；藍色標記為目前選取教室。可放大圖片並橫向、縱向捲動。</p>
+<div class="map-toolbar">
+  <button type="button" data-map-zoom="1">適合寬度</button>
+  <button type="button" data-map-zoom="1.5">放大150%</button>
+  <button type="button" data-map-zoom="2">放大200%</button>
+  <a href="{{ map.image }}" target="_blank" rel="noopener">開啟完整原圖</a>
+</div>
+<div class="map-scroll" tabindex="0" aria-label="可捲動的樓層平面圖">
+  <div class="map-canvas" id="mapCanvas">
+    <img src="{{ map.image }}" alt="管理學院{{ map.label }}平面圖">
+    {% for room in placed %}
+    <a class="map-pin{% if selected_room == room.id %} selected{% endif %}"
+       style="left: {{ room.map_x }}%; top: {{ room.map_y }}%;"
+       href="/space/{{ room.id }}" title="{{ room.code }}｜{{ room.name }}"
+       aria-label="查看{{ room.code }}的詳細資訊">{{ room.code }}</a>
+    {% endfor %}
+  </div>
+</div>
+<p class="map-note">圖源：<a href="{{ map_source }}" target="_blank" rel="noopener">管理學院官方樓層平面圖</a>。底圖為院方示意圖，實際使用情形以現場為準。</p>
+<h3>本層資料庫教室（{{ rooms | length }}間）</h3>
+<ul class="map-room-list">
+  {% for room in rooms %}
+    <li><a href="/space/{{ room.id }}">{{ room.code }}｜{{ room.name }}</a>
+      {% if room in unplaced %}（尚未標記位置）{% endif %}
+      {% if user and user.role == 'admin' %} · <a href="/space/admin/rooms/{{ room.id }}/position">設定位置</a>{% endif %}
+    </li>
+  {% else %}<li>本層尚未建立教室資料，仍可瀏覽官方平面圖。</li>{% endfor %}
+</ul>
+{% endblock %}
+{% block scripts %}<script src="/static/js/space-map.js"></script>{% endblock %}

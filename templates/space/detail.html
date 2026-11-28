@@ -45,6 +45,9 @@
 
 <article class="room-detail">
   <h2>{{ room.code }}｜{{ room.name }}</h2>
+  {% if room.floor in [-1, 1, 2, 3, 4, 5] %}
+    <p><a href="/space/map?floor={{ room.floor }}&room={{ room.id }}">查看這間教室的平面圖位置</a></p>
+  {% endif %}
 
   <dl>
     <dt>樓層</dt>
