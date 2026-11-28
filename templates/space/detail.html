@@ -5,6 +5,11 @@
 {% endblock %}
 
 {% block head %}
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/pannellum@2.5.7/build/pannellum.css"
+>
+
 <style>
   .room-detail {
     background: white;
@@ -20,8 +25,17 @@
 
   .room-detail dd {
     margin: 6px 0 0;
-    white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .description {
+    white-space: pre-wrap;
+  }
+
+  #panorama {
+    width: 100%;
+    height: 400px;
+    background: #eee;
   }
 </style>
 {% endblock %}
@@ -34,7 +48,9 @@
 
   <dl>
     <dt>樓層</dt>
-    <dd>{{ room.floor if room.floor is not none else "未提供" }}</dd>
+    <dd>
+      {{ room.floor if room.floor is not none else "未提供" }}
+    </dd>
 
     <dt>容納人數</dt>
     <dd>
@@ -46,7 +62,33 @@
     </dd>
 
     <dt>教室說明</dt>
-    <dd>{{ room.description or "暫無說明" }}</dd>
+    <dd class="description">{{ room.description or "暫無說明" }}</dd>
   </dl>
+
+  <h3>360 全景瀏覽</h3>
+
+  {% if room.pano_url %}
+    <p>可使用滑鼠拖曳觀看四周，使用左側按鈕縮放或全螢幕。</p>
+    <div id="panorama"></div>
+  {% else %}
+    <p>這間教室尚未提供全景照片。</p>
+  {% endif %}
 </article>
+{% endblock %}
+
+{% block scripts %}
+{% if room.pano_url %}
+<script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.7/build/pannellum.js"></script>
+
+<script>
+  // tojson 將資料庫中的圖片網址安全地轉為 JavaScript 字串
+  const panoramaUrl = {{ room.pano_url | tojson }};
+
+  pannellum.viewer("panorama", {
+    type: "equirectangular",
+    panorama: panoramaUrl,
+    autoLoad: true
+  });
+</script>
+{% endif %}
 {% endblock %}
