@@ -1,9 +1,11 @@
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.templating import Jinja2Templates
+from psycopg.errors import UniqueViolation
+from urllib.parse import urlsplit
 
 from db import getDB
-from routes.auth import get_current_user, require_login
+from routes.auth import get_current_user, require_login, csrf_token, check_csrf
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
@@ -182,3 +184,83 @@ async def create_room(
     await conn.commit()
 
     return {"id": room["id"], "message": "教室新增成功"}
+
+
+# 修改時保留資料庫的 id，供借用與排課模組繼續引用同一間教室。
+class RoomUpdate(BaseModel):
+    code: str = Field(min_length=1, max_length=20)
+    name: str = Field(min_length=1, max_length=100)
+    floor: int | None = Field(default=None, ge=-2147483648, le=2147483647, strict=True)
+    capacity: int | None = Field(default=None, ge=0, le=2147483647, strict=True)
+    description: str = Field(default="", max_length=5000)
+    pano_url: str = Field(default="", max_length=255)
+    token: str = Field(min_length=1, max_length=200)
+
+
+@router.get("/admin/rooms/{room_id}/edit")
+async def edit_room_page(request: Request, room_id: int, conn=Depends(getDB)):
+    user = require_login(request, roles=("admin",))
+    cursor = await conn.execute(
+        """
+        SELECT id, code, name, floor, capacity, description, pano_url
+        FROM rooms WHERE id = %s
+        """,
+        (room_id,),
+    )
+    room = await cursor.fetchone()
+    if room is None:
+        raise HTTPException(status_code=404, detail="找不到這間教室")
+    return templates.TemplateResponse(
+        request,
+        "space/edit.html",
+        {"user": user, "room": room, "csrf_token": csrf_token(request)},
+    )
+
+
+@router.post("/admin/rooms/{room_id}/edit")
+async def update_room(
+    request: Request,
+    room_id: int,
+    data: RoomUpdate,
+    conn=Depends(getDB),
+):
+    require_login(request, roles=("admin",))
+    check_csrf(request, data.token)
+    code = data.code.strip()
+    name = data.name.strip()
+    pano_url = data.pano_url.strip()
+    if not code or not name:
+        raise HTTPException(status_code=400, detail="教室編號與名稱不能只填空白")
+    if pano_url:
+        try:
+            parsed = urlsplit(pano_url)
+            valid_url = (
+                pano_url.startswith("/static/")
+                or (parsed.scheme in ("http", "https") and bool(parsed.hostname))
+            )
+        except ValueError:
+            valid_url = False
+        if not valid_url or "\\" in pano_url or any(ord(char) < 32 for char in pano_url):
+            raise HTTPException(status_code=400, detail="全景圖片請使用 http(s) 網址或 /static/ 開頭的圖片路徑")
+
+    try:
+        async with conn.transaction():
+            cursor = await conn.execute(
+                """
+                UPDATE rooms
+                SET code = %s, name = %s, floor = %s, capacity = %s,
+                    description = %s, pano_url = %s
+                WHERE id = %s
+                RETURNING id
+                """,
+                (code, name, data.floor, data.capacity, data.description.strip(), pano_url or None, room_id),
+            )
+            updated = await cursor.fetchone()
+            if updated is None:
+                raise HTTPException(status_code=404, detail="教室不存在或已被刪除")
+        await conn.commit()
+    except UniqueViolation:
+        await conn.rollback()
+        raise HTTPException(status_code=409, detail="這個教室編號已存在，請使用其他編號")
+
+    return {"id": updated["id"], "message": "教室修改成功"}
