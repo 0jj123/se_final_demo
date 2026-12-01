@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}新增教室{% endblock %}
+
+{% block head %}
+<style>
+  #roomForm {
+    max-width: 560px;
+    display: grid;
+    gap: 16px;
+  }
+
+  #roomForm label {
+    display: grid;
+    gap: 6px;
+  }
+
+  #roomForm input,
+  #roomForm textarea,
+  #roomForm button {
+    padding: 10px;
+    font: inherit;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<h2>新增教室</h2>
+<p><a href="/space/admin/rooms">返回教室管理</a></p>
+
+<form id="roomForm">
+  <label>
+    教室編號
+    <input name="code" maxlength="20" required>
+  </label>
+
+  <label>
+    教室名稱
+    <input name="name" maxlength="100" required>
+  </label>
+
+  <label>
+    樓層
+    <input name="floor" type="number" step="1" required>
+  </label>
+
+  <label>
+    容納人數
+    <input
+      name="capacity"
+      type="number"
+      min="0"
+      step="1"
+      required
+    >
+  </label>
+
+  <label>
+    教室說明
+    <textarea
+      name="description"
+      rows="4"
+      maxlength="5000"
+    ></textarea>
+  </label>
+
+  <button type="submit">新增教室</button>
+</form>
+
+<p id="message" role="status"></p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const form = document.getElementById("roomForm");
+  const message = document.getElementById("message");
+  const button = form.querySelector("button");
+
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+
+    const fields = form.elements;
+    const data = {
+      code: fields.namedItem("code").value.trim(),
+      name: fields.namedItem("name").value.trim(),
+      floor: Number(fields.namedItem("floor").value),
+      capacity: Number(fields.namedItem("capacity").value),
+      description: fields.namedItem("description").value
+    };
+
+    if (!data.code || !data.name) {
+      message.textContent = "請填寫教室編號與名稱。";
+      return;
+    }
+
+    button.disabled = true;
+    message.textContent = "儲存中……";
+
+    try {
+      const response = await fetch("/space/admin/new", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(data)
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        message.textContent =
+          typeof result.detail === "string"
+            ? result.detail
+            : "資料格式不正確，請檢查輸入內容。";
+        return;
+      }
+
+      window.location.href = "/space/admin/rooms";
+    } catch (error) {
+      message.textContent =
+        "無法確認儲存結果，請先查看教室清單再重試。";
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+{% endblock %}

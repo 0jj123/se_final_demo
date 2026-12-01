@@ -1,0 +1,15 @@
+底圖來源：國立暨南國際大學管理學院「【管院教室】管理學院平面圖」
+https://cm.ncnu.edu.tw/p/406-1066-39100,r1554.php?Lang=zh-tw
+取得日期：2026-11-29
+保留原圖，未改動圖中的文字、署名或平面配置。
+圖上署名為管理學院院辦。圖面註記：示意圖，比例與位置為簡化表現，實際使用情形以現場為準。
+
+cm-b1.png：https://cm.ncnu.edu.tw/var/file/66/1066/img/10/542966494.png
+cm-1f.png：https://cm.ncnu.edu.tw/var/file/66/1066/img/10/726046947.png
+cm-2f.png：https://cm.ncnu.edu.tw/var/file/66/1066/img/10/777272264.png
+cm-3f.png：https://cm.ncnu.edu.tw/var/file/66/1066/img/10/510566206.png
+cm-4f.png：https://cm.ncnu.edu.tw/var/file/66/1066/img/10/701063044.png
+cm-5f.png：https://cm.ncnu.edu.tw/var/file/66/1066/img/10/347424809.png
+
+網站的互動標記為另外疊加，依本專案 PostgreSQL 的 rooms.map_x/map_y/map_floor 儲存。
+初始標記僅提供已在資料庫建立的管115、管210、管457；其餘教室可由管理員設定。

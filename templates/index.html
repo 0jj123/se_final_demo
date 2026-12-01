@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
+{% if user and user.role == "admin" %}
+  <p><a href="/admin/users">帳號審核</a></p>
+{% endif %}
 <h2>管院空間與排課系統</h2>
 <ul>
 	<li><a href="/space/">管院空間查詢</a></li>

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}確認刪除教室{% endblock %}
+{% block head %}
+<style>
+  .delete-room { max-width: 560px; padding: 24px; background: white; border: 1px solid #ddd; border-radius: 8px; }
+  .delete-room form, .delete-room label { display: grid; gap: 12px; }
+  .delete-room input, .delete-room button { padding: 10px; font: inherit; }
+  .delete-room button { background: #b42318; color: white; border: 0; cursor: pointer; }
+  .error { color: #b42318; }
+</style>
+{% endblock %}
+{% block content %}
+<section class="delete-room">
+  <h2>確認刪除教室</h2>
+  <p>準備刪除：<strong>{{ room.code }}｜{{ room.name }}</strong></p>
+  <p>這會永久移除這筆教室資料，無法從網頁復原。若已有關聯的使用紀錄，系統會阻止刪除。</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form action="/space/admin/rooms/{{ room.id }}/delete" method="post">
+    <input type="hidden" name="token" value="{{ csrf_token }}">
+    <label>請重新輸入教室編號「{{ room.code }}」
+      <input name="confirm_code" maxlength="20" autocomplete="off" required>
+    </label>
+    <button type="submit">確認永久刪除</button>
+  </form>
+  <p><a href="/space/admin/rooms">取消，返回教室管理</a></p>
+</section>
+{% endblock %}

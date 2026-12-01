@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}帳號審核{% endblock %}
+{% block head %}
+<style>
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: white; }
+  th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+  button { padding: 8px 16px; cursor: pointer; }
+  .pending { color: #8a4b00; font-weight: bold; }
+  .delete-link { display: inline-block; margin-top: 8px; color: #b42318; }
+  .notice { background: #e8f5e9; padding: 12px; }
+</style>
+{% endblock %}
+{% block content %}
+<h2>帳號審核</h2>
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+<p>核對申請者及申請身分後，再核准帳號。待審核帳號目前無法登入。</p>
+<p><a href="/space/admin/rooms">教室管理</a> · <a href="/">首頁</a></p>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th scope="col">帳號</th><th scope="col">身分</th><th scope="col">狀態</th><th scope="col">操作</th></tr></thead>
+    <tbody>
+      {% for account in users %}
+      <tr>
+        <td>{{ account.username }}</td>
+        <td>{{ {'admin': '管理員', 'teacher': '老師', 'user': '一般使用者'}.get(account.role, account.role) }}</td>
+        <td {% if account.status == 'pending' %}class="pending"{% endif %}>
+          {{ '待審核' if account.status == 'pending' else '已核准' }}
+        </td>
+        <td>
+          {% if account.status == 'pending' and account.role in ['user', 'teacher'] %}
+          <form action="/admin/users/{{ account.id }}/approve" method="post">
+            <input type="hidden" name="token" value="{{ csrf_token }}">
+            <button type="submit">核准帳號</button>
+          </form>
+          {% endif %}
+          {% if account.role != 'admin' and account.id != user.id %}
+            <a class="delete-link" href="/admin/users/{{ account.id }}/delete">刪除帳號</a>
+          {% elif account.role == 'admin' %}
+            管理員帳號受保護
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="4">目前沒有帳號資料。</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

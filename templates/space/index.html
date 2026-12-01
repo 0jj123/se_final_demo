@@ -1,6 +1,98 @@
 {% extends "base.html" %}
-{% block title %}模組一：管院空間查詢{% endblock %}
+
+{% block title %}管院空間查詢{% endblock %}
+
+{% block head %}
+<style>
+  .search-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+
+  .search-form input {
+    padding: 10px;
+    flex: 1;
+    min-width: 150px;
+  }
+
+  .search-form button {
+    padding: 10px 20px;
+    cursor: pointer;
+  }
+
+  .room-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+  }
+
+  .room-card {
+    background: white;
+    padding: 20px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+  }
+
+  .room-card h3 {
+    margin-top: 0;
+  }
+
+  .room-card p {
+    overflow-wrap: anywhere;
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-<h2>模組一：管院空間查詢</h2>
-<p>TODO</p>
+<h2>管院空間查詢</h2>
+<p><a href="/space/map">查看管院平面圖與教室位置</a></p>
+{% if user and user.role == "admin" %}
+  <p><a href="/space/admin/rooms">進入教室管理</a></p>
+{% endif %}
+<p>不須登入，即可查詢教室資訊。</p>
+
+<form action="/space/" method="get" class="search-form">
+  <input
+    type="search"
+    name="q"
+    value="{{ q }}"
+    placeholder="輸入教室編號或名稱"
+    aria-label="搜尋教室編號或名稱"
+  >
+  <button type="submit">搜尋</button>
+  <a href="/space/">顯示全部</a>
+</form>
+
+<p>共找到 {{ rooms | length }} 間教室</p>
+
+<div class="room-list">
+  {% for room in rooms %}
+  <article class="room-card">
+    <h3>
+  <a href="/space/{{ room.id }}">
+    {{ room.code }}｜{{ room.name }}
+  </a>
+</h3>
+    <p>
+      樓層：
+      {{ room.floor if room.floor is not none else "未提供" }}
+    </p>
+
+    <p>
+      容量：
+      {% if room.capacity is not none %}
+        {{ room.capacity }} 人
+      {% else %}
+        未提供
+      {% endif %}
+    </p>
+
+    <p>{{ room.description or "暫無說明" }}</p>
+  </article>
+  {% else %}
+  <p>目前沒有符合條件的教室資料。</p>
+  {% endfor %}
+</div>
 {% endblock %}

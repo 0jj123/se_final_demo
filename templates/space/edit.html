@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}修改教室｜{{ room.code }}{% endblock %}
+{% block head %}
+<style>
+  #editRoomForm { max-width: 620px; display: grid; gap: 18px; }
+  #editRoomForm label { display: grid; gap: 6px; }
+  #editRoomForm input, #editRoomForm textarea, #editRoomForm button { padding: 10px; font: inherit; min-width: 0; }
+  #message { min-height: 24px; }
+</style>
+{% endblock %}
+{% block content %}
+<h2>修改教室</h2>
+<p><a href="/space/admin/rooms">取消，返回教室管理</a></p>
+<form id="editRoomForm">
+  <label>教室編號
+    <input name="code" value="{{ room.code }}" maxlength="20" required>
+  </label>
+  <label>教室名稱
+    <input name="name" value="{{ room.name }}" maxlength="100" required>
+  </label>
+  <label>樓層（可留空）
+    <input name="floor" type="number" step="1" min="-2147483648" max="2147483647" value="{{ room.floor if room.floor is not none else '' }}">
+  </label>
+  <label>容納人數（可留空）
+    <input name="capacity" type="number" min="0" max="2147483647" step="1" value="{{ room.capacity if room.capacity is not none else '' }}">
+  </label>
+  <label>教室說明
+    <textarea name="description" rows="4" maxlength="5000">{{ room.description or '' }}</textarea>
+  </label>
+  <label>360 全景圖片網址（可留空）
+    <input name="pano_url" value="{{ room.pano_url or '' }}" maxlength="255" placeholder="https://… 或 /static/panoramas/教室照片.jpg">
+  </label>
+  <p>清空全景圖片網址後，詳細頁會顯示尚未提供全景照片。</p>
+  <button type="submit">儲存修改</button>
+</form>
+<p id="message" role="status"></p>
+{% endblock %}
+{% block scripts %}
+<script>
+  const form = document.getElementById("editRoomForm");
+  const message = document.getElementById("message");
+  const saveButton = form.querySelector("button");
+  const roomId = {{ room.id | tojson }};
+  const token = {{ csrf_token | tojson }};
+
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const fields = form.elements;
+    const value = name => fields.namedItem(name).value;
+    const optionalNumber = name => value(name) === "" ? null : Number(value(name));
+    const data = {
+      code: value("code").trim(),
+      name: value("name").trim(),
+      floor: optionalNumber("floor"),
+      capacity: optionalNumber("capacity"),
+      description: value("description"),
+      pano_url: value("pano_url").trim(),
+      token: token
+    };
+    if (!data.code || !data.name) {
+      message.textContent = "請填寫教室編號與名稱。";
+      return;
+    }
+    saveButton.disabled = true;
+    message.textContent = "儲存中……";
+    try {
+      const response = await fetch(`/space/admin/rooms/${roomId}/edit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        message.textContent = typeof result.detail === "string"
+          ? result.detail : "資料格式不正確，請檢查各欄位。";
+        return;
+      }
+      window.location.href = "/space/admin/rooms";
+    } catch (error) {
+      message.textContent = "無法確認儲存結果，請先查看教室清單再重試。";
+    } finally {
+      saveButton.disabled = false;
+    }
+  });
+</script>
+{% endblock %}
