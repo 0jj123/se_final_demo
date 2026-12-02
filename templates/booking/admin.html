@@ -93,7 +93,10 @@
             {% if booking.status == 'pending' %}
 
             <!-- 審核預約 -->
-            <form action="/booking/admin/review" method="post">
+            <form action="/booking/admin/review" method="post"
+                  onsubmit="return confirmReviewAction(event, {{ booking.id }});">
+
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
                 <input type="hidden"
                        name="booking_id"
@@ -101,21 +104,19 @@
 
                 <textarea name="review_comment"
                           rows="3"
-                          placeholder="審核意見"
-                          disabled></textarea>
+                          maxlength="1000"
+                          placeholder="審核意見"></textarea>
 
                 <p>
                     <button type="submit"
                             name="action"
-                            value="approved"
-                            disabled>
+                            value="approved">
                         核准
                     </button>
 
                     <button type="submit"
                             name="action"
-                            value="rejected"
-                            disabled>
+                            value="rejected">
                         退件
                     </button>
                 </p>
@@ -128,13 +129,16 @@
 
                 <!-- 確認借出 -->
                 <form action="/booking/admin/checkout"
-                      method="post">
+                      method="post"
+                      onsubmit="return confirm('確定要將第 {{ booking.id }} 筆預約標記為已借出嗎？');">
+
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
                     <input type="hidden"
                            name="booking_id"
                            value="{{ booking.id }}">
 
-                    <button type="submit" disabled>
+                    <button type="submit">
                         確認借出
                     </button>
 
@@ -144,13 +148,16 @@
 
                 <!-- 確認歸還 -->
                 <form action="/booking/admin/return"
-                      method="post">
+                      method="post"
+                      onsubmit="return confirm('確定要將第 {{ booking.id }} 筆預約標記為已歸還嗎？');">
+
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
                     <input type="hidden"
                            name="booking_id"
                            value="{{ booking.id }}">
 
-                    <button type="submit" disabled>
+                    <button type="submit">
                         確認歸還
                     </button>
 
@@ -186,6 +193,19 @@
 
 <hr>
 
-<p>※ 管理員操作按鈕暫時停用，待登入系統整合及功能測試後開放。</p>
+<p>※ 管理員可以依預約狀態進行審核、確認借出及歸還；操作後請確認資料是否更新。</p>
+
+<script>
+function confirmReviewAction(event, bookingId) {
+    const action = event.submitter ? event.submitter.value : "";
+    if (action === "approved") {
+        return confirm("確定要核准第 " + bookingId + " 筆預約嗎？");
+    }
+    if (action === "rejected") {
+        return confirm("確定要退件第 " + bookingId + " 筆預約嗎？");
+    }
+    return false;
+}
+</script>
 
 {% endblock %}

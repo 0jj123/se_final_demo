@@ -8,7 +8,12 @@ from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from db import getDB
-from routes.auth import get_current_user, require_login
+from routes.auth import (
+    get_current_user,
+    require_login,
+    csrf_token,
+    check_csrf,
+)
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
@@ -98,6 +103,7 @@ async def index(
         "booking/index.html",
         {
             "user": get_current_user(request),
+            "csrf_token": csrf_token(request),
             "rooms": rooms,
             "items": items,
             "selected_room": selected_room,
@@ -122,6 +128,8 @@ async def create_booking(
     user = require_login(request)
 
     form = await request.form()
+    # 與共用登入系統使用相同的 CSRF 權杖驗證，避免跨網站偽造 POST 操作
+    check_csrf(request, str(form.get("csrf_token", "")))
 
     try:
         room_id = int(form["room_id"])
@@ -367,6 +375,7 @@ async def admin_bookings(
         "booking/admin.html",
         {
             "user": user,
+            "csrf_token": csrf_token(request),
             "bookings": bookings
         }
     )
@@ -388,6 +397,8 @@ async def review_booking(
     )
 
     form = await request.form()
+    # 與共用登入系統使用相同的 CSRF 權杖驗證，避免跨網站偽造 POST 操作
+    check_csrf(request, str(form.get("csrf_token", "")))
 
     try:
         booking_id = int(form["booking_id"])
@@ -474,6 +485,8 @@ async def checkout_booking(
     )
 
     form = await request.form()
+    # 與共用登入系統使用相同的 CSRF 權杖驗證，避免跨網站偽造 POST 操作
+    check_csrf(request, str(form.get("csrf_token", "")))
 
     try:
         booking_id = int(form["booking_id"])
@@ -550,6 +563,8 @@ async def return_booking(
     )
 
     form = await request.form()
+    # 與共用登入系統使用相同的 CSRF 權杖驗證，避免跨網站偽造 POST 操作
+    check_csrf(request, str(form.get("csrf_token", "")))
 
     try:
         booking_id = int(form["booking_id"])

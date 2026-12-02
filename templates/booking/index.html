@@ -142,9 +142,15 @@
 
 <h3>新增教室預約</h3>
 
+{% if user %}
+
 <p>請填寫預約日期、時間及借用物品。</p>
 
-<form action="/booking/create" method="post">
+<form action="/booking/create" method="post"
+      onsubmit="return confirm('確定要送出這筆預約申請嗎？送出後需等待管理員審核。');">
+
+    <!-- 與 booking.py 的 check_csrf 驗證欄位相同 -->
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
     <p>
         <label for="booking_room">預約教室：</label>
@@ -235,13 +241,17 @@
     <p>目前尚無可借用物品。</p>
     {% endif %}
 
-    <button type="submit" disabled>
+    <button type="submit">
         送出預約申請
     </button>
 
 </form>
 
-<p>※ 預約送出功能尚待登入系統整合與測試。</p>
+{% else %}
+
+<p>請先登入網站，再回來填寫預約申請。</p>
+
+{% endif %}
 
 {% endif %}
 
