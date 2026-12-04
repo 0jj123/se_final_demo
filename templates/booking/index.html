@@ -5,6 +5,38 @@
 
 {% block content %}
 
+<!-- 模組二專用：不修改共用 base.html，也不影響其他頁面 -->
+<style>
+.booking-form-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 16px 0;
+    padding: 14px 16px;
+    border: 1px solid #f0b8c0;
+    border-radius: 12px;
+    background: #fff4f5;
+    color: #82303c;
+    line-height: 1.6;
+    box-shadow: 0 3px 12px rgba(130, 48, 60, .05);
+}
+.booking-form-alert[hidden] { display: none !important; }
+.booking-form-alert-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #b94f61;
+    color: #fff;
+    font-weight: 800;
+}
+.booking-form-alert strong { display: block; margin-bottom: 2px; }
+.booking-form-alert p { margin: 0; }
+#booking-submit-button:disabled { opacity: .65; cursor: wait; }
+</style>
+
 <h2>空間／物品預約借用</h2>
 
 <!-- 功能導覽 -->
@@ -146,8 +178,8 @@
 
 <p>請填寫預約日期、時間及借用物品。</p>
 
-<form action="/booking/create" method="post"
-      onsubmit="return confirm('確定要送出這筆預約申請嗎？送出後需等待管理員審核。');">
+<!-- 保留原本欄位、CSRF 與後端檢查；由下方 JS 接收後端錯誤，避免直接跳出 JSON 白頁。 -->
+<form id="booking-create-form" action="/booking/create" method="post">
 
     <!-- 與 booking.py 的 check_csrf 驗證欄位相同 -->
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -241,7 +273,16 @@
     <p>目前尚無可借用物品。</p>
     {% endif %}
 
-    <button type="submit">
+    <!-- 預約失敗時，在原頁面顯示後端的中文提示 -->
+    <div id="booking-form-alert" class="booking-form-alert" role="alert" aria-live="assertive" hidden>
+        <span class="booking-form-alert-icon" aria-hidden="true">!</span>
+        <div>
+            <strong>預約未送出</strong>
+            <p id="booking-form-alert-text"></p>
+        </div>
+    </div>
+
+    <button id="booking-submit-button" type="submit">
         送出預約申請
     </button>
 
@@ -254,5 +295,89 @@
 {% endif %}
 
 {% endif %}
+
+
+<script>
+// 模組二的表單錯誤提示：僅修改操作體驗，不更動 booking.py 的驗證或資料庫。
+(function () {
+    const form = document.getElementById('booking-create-form');
+    if (!form) return;
+
+    const alertBox = document.getElementById('booking-form-alert');
+    const alertText = document.getElementById('booking-form-alert-text');
+    const submitButton = document.getElementById('booking-submit-button');
+
+    function showError(message) {
+        alertText.textContent = message; // 使用 textContent，避免把錯誤文字當 HTML 執行。
+        alertBox.hidden = false;
+        alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function hideError() {
+        alertBox.hidden = true;
+        alertText.textContent = '';
+    }
+
+    form.addEventListener('input', hideError);
+    form.addEventListener('change', hideError);
+
+    form.addEventListener('submit', async function (event) {
+        event.preventDefault(); // 不讓瀏覽器跳到 FastAPI 的 JSON 錯誤頁。
+        if (submitButton.disabled) return;
+        hideError();
+
+        const startTime = form.elements['start_time'].value;
+        const endTime = form.elements['end_time'].value;
+        // 時間格式是 HH:MM，字串比較即可判斷先後；後端仍會再次驗證。
+        if (startTime && endTime && startTime >= endTime) {
+            showError('結束時間必須晚於開始時間，請重新選擇。');
+            form.elements['end_time'].focus();
+            return;
+        }
+
+        if (!window.confirm('確定要送出這筆預約申請嗎？送出後需等待管理員審核。')) {
+            return;
+        }
+
+        submitButton.disabled = true;
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                credentials: 'same-origin', // 沿用原本的登入 Session Cookie。
+                headers: { 'Accept': 'application/json' }
+            });
+
+            if (!response.ok) {
+                let message = '送出失敗，請檢查輸入內容後再試一次。';
+                const contentType = response.headers.get('content-type') || '';
+                if (contentType.includes('application/json')) {
+                    const data = await response.json();
+                    if (typeof data.detail === 'string') {
+                        message = data.detail; // 如：不能預約過去的日期、時段衝突、庫存不足。
+                    }
+                }
+                showError(message);
+                return;
+            }
+
+            // booking.py 成功時會回傳 303，fetch 會追蹤轉址；再讓頁面正常跳轉。
+            if (response.redirected) {
+                const destination = new URL(response.url, window.location.href);
+                if (destination.origin === window.location.origin) {
+                    window.location.assign(destination.href);
+                    return;
+                }
+            }
+            // 意外的 200 回應不當作預約成功，避免重複或錯誤顯示。
+            showError('伺服器沒有回傳預期的預約結果，請先查看預約紀錄，避免重複送出。');
+        } catch (error) {
+            showError('目前無法連線，請確認網路或伺服器狀態後再試一次。');
+        } finally {
+            submitButton.disabled = false;
+        }
+    });
+})();
+</script>
 
 {% endblock %}
