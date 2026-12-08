@@ -5,6 +5,66 @@
 
 {% block content %}
 
+<!-- 模組二專用：不修改共用 base.html，也不影響其他頁面 -->
+<style>
+.booking-form-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 16px 0;
+    padding: 14px 16px;
+    border: 1px solid #f0b8c0;
+    border-radius: 12px;
+    background: #fff4f5;
+    color: #82303c;
+    line-height: 1.6;
+    box-shadow: 0 3px 12px rgba(130, 48, 60, .05);
+}
+.booking-form-alert[hidden] { display: none !important; }
+.booking-form-alert-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #b94f61;
+    color: #fff;
+    font-weight: 800;
+}
+.booking-form-alert strong { display: block; margin-bottom: 2px; }
+.booking-form-alert p { margin: 0; }
+#booking-submit-button:disabled { opacity: .65; cursor: wait; }
+
+/* 模組二：教室照片預覽（僅影響本頁，不修改共用 base.html） */
+.booking-room-layout { display: grid; grid-template-columns: minmax(260px,1fr) minmax(260px,350px); gap: 22px; align-items: start; margin: 16px 0; }
+.booking-room-layout form { line-height: 2.6; }
+.booking-room-layout label { margin-right: 5px; }
+.booking-room-select[hidden] { display: none !important; }
+.booking-room-picker { display: inline-block; position: relative; vertical-align: middle; min-width: 215px; font-size: 14px; line-height: 1.5; }
+.booking-room-picker-trigger { display: flex; width: 100%; padding: 9px 12px; background:#fff; border:1px solid #a8b9c5; border-radius:9px; align-items:center; justify-content:space-between; gap:15px; color:#24394c; cursor:pointer; font:inherit; }
+.booking-room-picker-trigger:focus-visible,.booking-room-option:focus-visible { outline:3px solid #8bc7bf; outline-offset:2px; }
+.booking-room-menu { position:absolute; z-index:30; top:calc(100% + 5px); left:0; width:min(610px, 92vw); background:#fff; border:1px solid #ccd9de; border-radius:13px; box-shadow:0 12px 30px rgba(24,55,68,.2); display:grid; grid-template-columns:minmax(190px,1fr) minmax(180px,1fr); overflow:hidden; line-height:1.5; }
+.booking-room-menu[hidden] { display:none !important; }
+.booking-room-options { max-height:280px; overflow-y:auto; padding:5px; }
+.booking-room-option { display:block; width:100%; background:transparent; border:0; text-align:left; padding:10px 12px; cursor:pointer; border-radius:7px; color:#23404c; font:inherit; }
+.booking-room-option:hover, .booking-room-option.is-preview { background:#eaf4f1; }
+.booking-room-hover-preview { background:#f5f8f8; border-left:1px solid #e0e6e6; padding:12px; min-width:0; }
+.booking-room-photo { width:100%; aspect-ratio:16/10; display:block; object-fit:cover; border-radius:9px; }
+.booking-room-photo[hidden] {display:none !important;}
+.booking-room-no-photo { display:grid; place-items:center; color:#718389; min-height:155px; background:#e8eef0; border-radius:9px; text-align:center; padding:12px; box-sizing:border-box; }
+.booking-room-no-photo[hidden] {display:none !important;}
+.booking-room-preview-title {font-weight:700; color:#263e48; margin:0 0 8px; line-height:1.5;}
+.booking-room-preview-note {display:block; margin-top:8px; font-size:12px; color:#70828a; line-height:1.6;}
+.booking-room-photo-panel {background:#fff; border:1px solid #dce5e8; border-radius:14px; padding:14px; box-shadow:0 5px 20px rgba(20,52,62,.06); }
+.booking-room-photo-panel .booking-room-no-photo { min-height:190px; }
+.booking-room-photo-panel-title {margin:0 0 10px; font-size:16px; color:#273d4b; }
+.booking-room-photo-source[hidden] {display:none !important;}
+.booking-room-photo-source {font-size:12px; display:inline-block; color:#346a70; margin-top:7px;}
+@media(max-width:760px) { .booking-room-layout {grid-template-columns:1fr;} .booking-room-menu {width:min(600px,88vw);} }
+@media(max-width:510px) { .booking-room-menu { grid-template-columns:1fr; width:min(350px,87vw); } .booking-room-options {max-height:210px;} .booking-room-hover-preview {border-top:1px solid #e0e6e6; border-left:0;} .booking-room-hover-preview .booking-room-photo {max-height:120px;} .booking-room-hover-preview .booking-room-no-photo {min-height:90px;} }
+</style>
+
 <h2>空間／物品預約借用</h2>
 
 <!-- 功能導覽 -->
@@ -29,7 +89,9 @@
 
 <p>請選擇教室及查詢日期：</p>
 
-<form action="/booking/" method="get">
+<div class="booking-room-layout">
+<div>
+<form id="booking-room-search-form" action="/booking/" method="get">
 
     <label for="room_id">選擇教室：</label>
 
@@ -37,7 +99,7 @@
         <option value="">請選擇教室</option>
 
         {% for room in rooms %}
-        <option value="{{ room.id }}"
+        <option value="{{ room.id }}" data-room-code="{{ room.code }}"
             {% if selected_room and selected_room.id == room.id %}
                 selected
             {% endif %}
@@ -60,6 +122,16 @@
     <button type="submit">查詢借用狀況</button>
 
 </form>
+</div>
+<aside id="booking-selected-room-preview" class="booking-room-photo-panel" aria-live="polite">
+    <h4 class="booking-room-photo-panel-title">教室照片</h4>
+    <p class="booking-room-preview-title" id="booking-fixed-room-name">請先選擇教室</p>
+    <img id="booking-fixed-room-photo" class="booking-room-photo" alt="" hidden>
+    <div id="booking-fixed-room-empty" class="booking-room-no-photo">選好教室後，照片會固定顯示在這裡</div>
+    <a id="booking-fixed-room-source" class="booking-room-photo-source" href="#" target="_blank" rel="noopener noreferrer" hidden>查看學校官方來源</a>
+    <span class="booking-room-preview-note">圖片來源：國立暨南國際大學國企系官方網站；照片僅供參考，實際現況以校方為準。</span>
+</aside>
+</div>
 
 {% if selected_room %}
 
@@ -146,8 +218,8 @@
 
 <p>請填寫預約日期、時間及借用物品。</p>
 
-<form action="/booking/create" method="post"
-      onsubmit="return confirm('確定要送出這筆預約申請嗎？送出後需等待管理員審核。');">
+<!-- 保留原本欄位、CSRF 與後端檢查；由下方 JS 接收後端錯誤，避免直接跳出 JSON 白頁。 -->
+<form id="booking-create-form" action="/booking/create" method="post">
 
     <!-- 與 booking.py 的 check_csrf 驗證欄位相同 -->
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -241,7 +313,16 @@
     <p>目前尚無可借用物品。</p>
     {% endif %}
 
-    <button type="submit">
+    <!-- 預約失敗時，在原頁面顯示後端的中文提示 -->
+    <div id="booking-form-alert" class="booking-form-alert" role="alert" aria-live="assertive" hidden>
+        <span class="booking-form-alert-icon" aria-hidden="true">!</span>
+        <div>
+            <strong>預約未送出</strong>
+            <p id="booking-form-alert-text"></p>
+        </div>
+    </div>
+
+    <button id="booking-submit-button" type="submit">
         送出預約申請
     </button>
 
@@ -254,5 +335,388 @@
 {% endif %}
 
 {% endif %}
+
+
+
+<script>
+// 教室照片來源：已核對的暨南大學官方教室頁面與照片網址。
+// 想增加教室時，只需在 ROOM_PHOTOS 新增一筆資料，不必改資料庫。
+(function () {
+    const ROOM_PHOTOS = {
+        '管457': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/%E7%AE%A1457.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/538-109-29',
+        },
+        '管451': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/451-2.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/802-451-20',
+        },
+        '管443': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/%E7%AE%A14432.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/537-109-28',
+        },
+        '管432': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/about_us/space/432.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/337-109-6',
+        },
+        '管427': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/%E7%AE%A14272.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/536-109-27',
+        },
+        '管371': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/%E7%AE%A13712.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/535-109-26',
+        },
+        '管350': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/about_us/space/350cut.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/345-109-13',
+        },
+        '管331': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/331-3.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/787-331-100',
+        },
+        '管329': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/329-2.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/786-329-60',
+        },
+        '管328': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/328-2.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/785-328-20',
+        },
+        '管320': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/320-2.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/784-320-15',
+        },
+        '管316': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/316-2.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/783-316-10',
+        },
+        '管312': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/312-2.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/801-312-40',
+        },
+        '管305': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/305-3.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/782-305-30',
+        },
+        '管268': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/%E7%AE%A12684.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/534-109-25',
+        },
+        '管260': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/%E7%AE%A12604.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/533-109-24',
+        },
+        '管255': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/%E7%AE%A1255.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/805-255-30',
+        },
+        '管241': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/about_us/space/241.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/344-109-12',
+        },
+        '管228': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/about_us/space/228cut.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/342-109-10',
+        },
+        '管226': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/about_us/space/226_cut.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/341-109-9',
+        },
+        '管217': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/217-3.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/780-217-20',
+        },
+        '管215': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/about_us/space/215_cut.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/346-109-14',
+        },
+        '管213': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/about_us/space/213_cut.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/340-109-8',
+        },
+        '管212': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/212-2.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/778-212-40',
+        },
+        '管210': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/210-2.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/800-210-40',
+        },
+        '管207': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/about_us/space/207cut.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/343-109-11',
+        },
+        '管206': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/about_us/space/206cut.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/339-109-7',
+        },
+        '管204': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/204-2.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/799-204-40',
+        },
+        '管203': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/203-3.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/798-203-40',
+        },
+        '管115': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/%E7%AE%A11151.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/532-109-23',
+        },
+        '管113': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/%E7%AE%A1113-2.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/797-113-050',
+        },
+        '管112': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/%E7%AE%A11120.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/531-109-22',
+        },
+        '管B15': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/B15-3.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/777-b15-30',
+        },
+        '管B11': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/B11.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/530-109-21',
+        },
+        '教A301': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/A301.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/961-109-34',
+        },
+        '教A100': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/A100%E5%85%A7%E9%83%A8.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/680-109-31',
+        },
+        '教A001': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/A001%E5%85%A7%E9%83%A8.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/679-109-30',
+        },
+        '教A000': {
+            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/A100%E5%85%A7%E9%83%A8.jpg',
+            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/681-109-32',
+        },
+    };
+
+    const select = document.getElementById('room_id');
+    const form = document.getElementById('booking-room-search-form');
+    if (!select || !form) return;
+    const choices = Array.from(select.options).filter(opt => opt.value);
+    const fixedName = document.getElementById('booking-fixed-room-name');
+    const fixedImage = document.getElementById('booking-fixed-room-photo');
+    const fixedEmpty = document.getElementById('booking-fixed-room-empty');
+    const fixedSource = document.getElementById('booking-fixed-room-source');
+
+    // 載入圖片失敗時顯示提示，不出現破圖。
+    function setPhoto(imageElement, emptyElement, roomCode, emptyMessage) {
+        const info = ROOM_PHOTOS[roomCode];
+        imageElement.hidden = true;
+        imageElement.alt = roomCode ? roomCode + ' 教室照片' : '教室照片';
+        imageElement.removeAttribute('src');
+        emptyElement.hidden = false;
+        emptyElement.textContent = info ? '正在載入教室照片…' : emptyMessage;
+        if (!info) return false;
+        imageElement.onload = function () { imageElement.hidden = false; emptyElement.hidden = true; };
+        imageElement.onerror = function () { imageElement.hidden = true; emptyElement.hidden = false; emptyElement.textContent = '照片暫時無法載入，請查看官方來源。'; };
+        imageElement.src = info.image;
+        return true;
+    }
+
+    function roomCode(option) { return option?.dataset.roomCode || option?.textContent.trim().split(' - ')[0] || ''; }
+    function updateFixed(option) {
+        const code = roomCode(option);
+        fixedName.textContent = option && option.value ? option.textContent.trim() : '請先選擇教室';
+        const hasPhoto = setPhoto(fixedImage, fixedEmpty, code, option && option.value ? '這間教室尚未加入照片' : '選好教室後，照片會固定顯示在這裡');
+        fixedSource.hidden = !hasPhoto;
+        if (hasPhoto) fixedSource.href = ROOM_PHOTOS[code].page;
+        else fixedSource.removeAttribute('href');
+    }
+
+    // 使用自訂選單，才能在滑鼠移到選項時穩定預覽照片。
+    // 原本的 select 保留在表單，實際提交的仍是 room_id，後端不變。
+    const picker = document.createElement('div');
+    picker.className = 'booking-room-picker';
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'booking-room-picker-trigger';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.textContent = '請選擇教室　⌄';
+    const menu = document.createElement('div');
+    menu.className = 'booking-room-menu';
+    menu.hidden = true;
+    const optionsPane = document.createElement('div');
+    optionsPane.className = 'booking-room-options';
+    optionsPane.setAttribute('role','listbox');
+    optionsPane.setAttribute('aria-label', '請選擇要查詢的教室');
+    const hoverPanel = document.createElement('div');
+    hoverPanel.className = 'booking-room-hover-preview';
+    const hoverTitle = document.createElement('p');
+    hoverTitle.className = 'booking-room-preview-title';
+    hoverTitle.textContent = '滑鼠移到教室可預覽照片';
+    const hoverImage = document.createElement('img');
+    hoverImage.className = 'booking-room-photo';
+    hoverImage.alt = '教室照片預覽';
+    hoverImage.hidden = true;
+    const hoverEmpty = document.createElement('div');
+    hoverEmpty.className = 'booking-room-no-photo';
+    hoverEmpty.textContent = '移到教室名稱，這裡就會顯示小照片';
+    hoverPanel.append(hoverTitle, hoverImage, hoverEmpty);
+    menu.append(optionsPane, hoverPanel);
+    picker.append(trigger, menu);
+    select.after(picker);
+
+    function showHover(option) {
+        hoverTitle.textContent = option.textContent.trim();
+        const code = roomCode(option);
+        setPhoto(hoverImage, hoverEmpty, code, '這間教室目前尚無照片');
+    }
+    let lastTap = '';
+    const itemButtons = [];
+    choices.forEach((option, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'booking-room-option';
+        btn.setAttribute('role', 'option');
+        btn.textContent = option.textContent.trim();
+        btn.addEventListener('mouseenter', () => showHover(option));
+        btn.addEventListener('focus', () => showHover(option));
+        btn.addEventListener('click', () => {
+            // 觸控裝置先預覽，再點一次才選取。
+            if (window.matchMedia('(hover: none)').matches && lastTap !== option.value) {
+                lastTap = option.value;
+                showHover(option);
+                return;
+            }
+            select.value = option.value;
+            select.dispatchEvent(new Event('change', {bubbles:true}));
+            closeMenu();
+            trigger.focus();
+        });
+        btn.addEventListener('keydown', event => {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                itemButtons[(index + (event.key === 'ArrowDown' ? 1 : -1) + itemButtons.length) % itemButtons.length].focus();
+            }
+            if (event.key === 'Escape') {closeMenu(); trigger.focus();}
+        });
+        optionsPane.append(btn);
+        itemButtons.push(btn);
+    });
+    function closeMenu() { menu.hidden = true; trigger.setAttribute('aria-expanded','false'); lastTap=''; }
+    function openMenu() {
+        menu.hidden = false;
+        trigger.setAttribute('aria-expanded','true');
+        const selected = select.selectedOptions[0];
+        if (selected?.value) showHover(selected);
+    }
+    trigger.addEventListener('click', () => menu.hidden ? openMenu() : closeMenu());
+    trigger.addEventListener('keydown', event => {
+        if (event.key === 'ArrowDown' && itemButtons.length) {event.preventDefault();openMenu();itemButtons[0].focus();}
+        if (event.key === 'Escape') closeMenu();
+    });
+    document.addEventListener('click', event => {if (!picker.contains(event.target)) closeMenu();});
+    document.addEventListener('keydown', event => {if (event.key === 'Escape') closeMenu();});
+
+    select.addEventListener('change', () => {
+        const option = select.selectedOptions[0];
+        trigger.textContent = option && option.value ? option.textContent.trim() + '　⌄' : '請選擇教室　⌄';
+        updateFixed(option);
+    });
+
+    // 原生 select 只在完成 JS 設定後才隱藏，避免 JS 不可用時無法選教室。
+    select.required = false;
+    select.hidden = true;
+    select.classList.add('booking-room-select');
+    select.setAttribute('aria-hidden', 'true');
+    select.tabIndex = -1;
+    form.addEventListener('submit', event => {
+        if (!select.value) {event.preventDefault();openMenu();trigger.focus();}
+    });
+    select.dispatchEvent(new Event('change'));
+})();
+</script>
+
+<script>
+// 模組二的表單錯誤提示：僅修改操作體驗，不更動 booking.py 的驗證或資料庫。
+(function () {
+    const form = document.getElementById('booking-create-form');
+    if (!form) return;
+
+    const alertBox = document.getElementById('booking-form-alert');
+    const alertText = document.getElementById('booking-form-alert-text');
+    const submitButton = document.getElementById('booking-submit-button');
+
+    function showError(message) {
+        alertText.textContent = message; // 使用 textContent，避免把錯誤文字當 HTML 執行。
+        alertBox.hidden = false;
+        alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function hideError() {
+        alertBox.hidden = true;
+        alertText.textContent = '';
+    }
+
+    form.addEventListener('input', hideError);
+    form.addEventListener('change', hideError);
+
+    form.addEventListener('submit', async function (event) {
+        event.preventDefault(); // 不讓瀏覽器跳到 FastAPI 的 JSON 錯誤頁。
+        if (submitButton.disabled) return;
+        hideError();
+
+        const startTime = form.elements['start_time'].value;
+        const endTime = form.elements['end_time'].value;
+        // 時間格式是 HH:MM，字串比較即可判斷先後；後端仍會再次驗證。
+        if (startTime && endTime && startTime >= endTime) {
+            showError('結束時間必須晚於開始時間，請重新選擇。');
+            form.elements['end_time'].focus();
+            return;
+        }
+
+        if (!window.confirm('確定要送出這筆預約申請嗎？送出後需等待管理員審核。')) {
+            return;
+        }
+
+        submitButton.disabled = true;
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                credentials: 'same-origin', // 沿用原本的登入 Session Cookie。
+                headers: { 'Accept': 'application/json' }
+            });
+
+            if (!response.ok) {
+                let message = '送出失敗，請檢查輸入內容後再試一次。';
+                const contentType = response.headers.get('content-type') || '';
+                if (contentType.includes('application/json')) {
+                    const data = await response.json();
+                    if (typeof data.detail === 'string') {
+                        message = data.detail; // 如：不能預約過去的日期、時段衝突、庫存不足。
+                    }
+                }
+                showError(message);
+                return;
+            }
+
+            // booking.py 成功時會回傳 303，fetch 會追蹤轉址；再讓頁面正常跳轉。
+            if (response.redirected) {
+                const destination = new URL(response.url, window.location.href);
+                if (destination.origin === window.location.origin) {
+                    window.location.assign(destination.href);
+                    return;
+                }
+            }
+            // 意外的 200 回應不當作預約成功，避免重複或錯誤顯示。
+            showError('伺服器沒有回傳預期的預約結果，請先查看預約紀錄，避免重複送出。');
+        } catch (error) {
+            showError('目前無法連線，請確認網路或伺服器狀態後再試一次。');
+        } finally {
+            submitButton.disabled = false;
+        }
+    });
+})();
+</script>
 
 {% endblock %}
