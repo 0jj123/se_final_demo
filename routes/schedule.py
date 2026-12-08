@@ -1,5 +1,5 @@
 # 模組三：志願排課
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import RedirectResponse, JSONResponse
@@ -222,8 +222,26 @@ async def index(request: Request, conn=Depends(getDB)):
 		{"uid": user["id"]},
 	)
 	courses = await cursor.fetchall()
-	conflict_count = len(await list_conflict_pairs(conn)) if user["role"] == "admin" else 0
-	return render(request, "index.html", {"courses": courses, "conflict_count": conflict_count})
+	course_ids = {c["id"] for c in courses}
+
+	# 上方統計：本週（週一～週日）時段數、時間衝突數（老師只算跟自己課程有關的）
+	today = date.today()
+	monday = today - timedelta(days=today.weekday())
+	cursor = await conn.execute(
+		"SELECT course_id FROM course_schedules WHERE schedule_date >= %s AND schedule_date < %s",
+		(monday, monday + timedelta(days=7)),
+	)
+	week_slots = sum(1 for row in await cursor.fetchall() if row["course_id"] in course_ids)
+	pairs = [p for p in await list_conflict_pairs(conn)
+	         if p["a_course_id"] in course_ids or p["b_course_id"] in course_ids]
+	conflict_course_ids = {cid for p in pairs for cid in (p["a_course_id"], p["b_course_id"])}
+
+	return render(request, "index.html", {
+		"courses": courses,
+		"week_slots": week_slots,
+		"conflict_count": len(pairs),
+		"conflict_course_ids": conflict_course_ids,
+	})
 
 
 # =====================================
@@ -588,7 +606,7 @@ async def calendar_events(
 			"title": f"{s['course_name']}｜{s['room_code']}｜{s['teacher_name'] or '未指派'}",
 			"start": f"{s['schedule_date'].isoformat()}T{s['start_time'].strftime('%H:%M')}",
 			"end": f"{s['schedule_date'].isoformat()}T{s['end_time'].strftime('%H:%M')}",
-			"color": "#d92d20" if s["id"] in conflict_ids else "#1f5fa8",
+			"color": "#d92d20" if s["id"] in conflict_ids else "#3b4a6b",
 			"extendedProps": {"courseId": s["course_id"], "conflict": s["id"] in conflict_ids},
 		}
 		for s in slots

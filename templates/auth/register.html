@@ -1,25 +1,16 @@
 {% extends "base.html" %}
 {% block title %}註冊帳號{% endblock %}
-{% block head %}
-<style>
-  .register-box { max-width: 480px; margin: 32px auto; padding: 24px; background: white; border: 1px solid #ddd; border-radius: 8px; }
-  .register-box form, .register-box label { display: grid; gap: 8px; }
-  .register-box form { gap: 18px; }
-  .register-box input, .register-box select, .register-box button { padding: 10px; font: inherit; min-width: 0; }
-  .error { color: #b42318; }
-</style>
-{% endblock %}
 {% block content %}
-<section class="register-box">
+<section class="ui-card ui-card-narrow" style="max-width: 500px">
   {% if success %}
     <h2>註冊申請已送出</h2>
     <p>帳號目前為待審核，管理員核准後才能登入。</p>
-    <p><a href="/login">前往登入頁</a></p>
+    <a class="ui-btn ui-btn-primary" href="/login">前往登入頁</a>
   {% else %}
     <h2>申請帳號</h2>
-    <p>註冊後需經管理員審核。請勿使用其他網站的密碼。</p>
-    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-    <form action="/register" method="post">
+    <p class="ui-muted">註冊後需經管理員審核。請勿使用其他網站的密碼。</p>
+    {% if error %}<div class="ui-alert ui-alert-error" role="alert">{{ error }}</div>{% endif %}
+    <form class="ui-form" action="/register" method="post">
       <input type="hidden" name="token" value="{{ csrf_token }}">
       <label>帳號
         <input name="username" value="{{ username }}" maxlength="50" autocomplete="username" required>
@@ -36,10 +27,10 @@
       <label>再次輸入密碼
         <input name="confirm_password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required>
       </label>
-      <button type="submit">送出註冊申請</button>
+      <button type="submit" class="ui-btn ui-btn-primary">送出註冊申請</button>
     </form>
     <p><a href="/login">已有帳號？前往登入</a></p>
   {% endif %}
-  <p><a href="/space/">不登入，直接查詢教室</a></p>
+  <p style="margin-bottom: 0"><a href="/space/">不登入，直接查詢教室</a></p>
 </section>
 {% endblock %}

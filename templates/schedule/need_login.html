@@ -2,9 +2,11 @@
 {% block title %}權限不足{% endblock %}
 {% block content %}
 {# 直接開排課網址但沒權限時：跳出提示視窗，再轉到登入頁（或排課首頁） #}
-<h2>志願排課</h2>
-<p>{{ message }}</p>
-<p><a href="{{ target }}">{% if user %}回排課首頁{% else %}前往登入{% endif %}</a></p>
+<div class="ui-card ui-card-narrow">
+	<h2>志願排課</h2>
+	<p>{{ message }}</p>
+	<a class="ui-btn ui-btn-primary" href="{{ target }}">{% if user %}回排課首頁{% else %}前往登入{% endif %}</a>
+</div>
 {% endblock %}
 {% block scripts %}
 <script>

@@ -1,12 +1,35 @@
 {% extends "base.html" %}
 {% block content %}
+<div class="ui-page-head">
+	<div>
+		<p class="ui-breadcrumb">國立暨南國際大學 管理學院</p>
+		<h1>管院空間與排課系統</h1>
+	</div>
+</div>
+
+<div class="ui-cards">
+	<a class="ui-card ui-link-card" href="/space/">
+		<h3>管院空間查詢</h3>
+		<p>瀏覽教室資訊、360 全景照片與各樓層平面圖，不需登入。</p>
+	</a>
+	<a class="ui-card ui-link-card" href="/booking/">
+		<h3>空間／物品預約借用</h3>
+		<p>查看教室每週借用狀況，預約教室並借用鑰匙、投影筆等物品。</p>
+	</a>
+	<a class="ui-card ui-link-card" href="/schedule/">
+		<h3>志願排課</h3>
+		<p>老師登記希望的上課時段與教室，管理員檢視週日曆與時間衝突。</p>
+	</a>
+</div>
+
 {% if user and user.role == "admin" %}
-  <p><a href="/admin/users">帳號審核</a></p>
+<h2 style="font-size: 18px; margin: 32px 0 12px">管理員捷徑</h2>
+<div class="ui-actions">
+	<a class="ui-btn" href="/admin/users">帳號審核</a>
+	<a class="ui-btn" href="/space/admin/rooms">教室管理</a>
+	<a class="ui-btn" href="/booking/admin">預約審核</a>
+	<a class="ui-btn" href="/schedule/calendar">排課週日曆</a>
+	<a class="ui-btn" href="/schedule/conflicts">排課衝突</a>
+</div>
 {% endif %}
-<h2>管院空間與排課系統</h2>
-<ul>
-	<li><a href="/space/">管院空間查詢</a></li>
-	<li><a href="/booking/">空間/物品預約借用</a></li>
-	<li><a href="/schedule/">志願排課</a></li>
-</ul>
 {% endblock %}
