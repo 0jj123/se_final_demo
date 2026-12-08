@@ -11,6 +11,7 @@ from psycopg.errors import ForeignKeyViolation
 from starlette.concurrency import run_in_threadpool
 
 from db import getDB
+from demo_accounts import DEMO_ACCOUNTS, demo_enabled
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
@@ -79,7 +80,16 @@ def verify_password(password: str, stored_hash: str):
         return False
 
 
-def login_response(request: Request, error="", status_code=200):
+def safe_next(url: str) -> str:
+    """登入後要回去的頁面：只接受站內路徑，避免被導到外部網站。"""
+    url = (url or "").strip()
+    if url.startswith("/") and not url.startswith("//") and "\\" not in url and not url.startswith("/login"):
+        return url
+    return ""
+
+
+def login_response(request: Request, error="", status_code=200, next_url=""):
+    next_url = safe_next(next_url)
     return templates.TemplateResponse(
         request,
         "auth/login.html",
@@ -87,16 +97,20 @@ def login_response(request: Request, error="", status_code=200):
             "user": get_current_user(request),
             "csrf_token": csrf_token(request),
             "error": error,
+            # 從需要登入的頁面被導過來時，登入後回到原本頁面
+            "next_url": next_url,
+            # demo 帳號表格；.env 設 DEMO_ACCOUNTS=false 時不顯示
+            "demo_accounts": DEMO_ACCOUNTS if demo_enabled() else [],
         },
         status_code=status_code,
     )
 
 
 @router.get("/login")
-async def login_page(request: Request):
+async def login_page(request: Request, next: str = ""):
     if get_current_user(request):
-        return RedirectResponse("/", status_code=303)
-    return login_response(request)
+        return RedirectResponse(safe_next(next) or "/", status_code=303)
+    return login_response(request, next_url=next)
 
 
 @router.post("/login")
@@ -105,6 +119,7 @@ async def login(
     username: str = Form(..., min_length=1, max_length=50),
     password: str = Form(..., min_length=1, max_length=1024),
     token: str = Form(...),
+    next: str = Form("", max_length=2000),
     conn=Depends(getDB),
 ):
     check_csrf(request, token)
@@ -117,11 +132,11 @@ async def login(
     valid = await run_in_threadpool(verify_password, password, stored_hash)
 
     if not user or not valid:
-        return login_response(request, "帳號或密碼不正確。", status_code=401)
+        return login_response(request, "帳號或密碼不正確。", status_code=401, next_url=next)
     if user["status"] != "approved":
-        return login_response(request, "帳號尚未通過審核。", status_code=403)
+        return login_response(request, "帳號尚未通過審核。", status_code=403, next_url=next)
     if user["role"] not in ("admin", "teacher", "user"):
-        return login_response(request, "帳號角色設定有誤。", status_code=403)
+        return login_response(request, "帳號角色設定有誤。", status_code=403, next_url=next)
 
     # session 只記錄必要資訊，不放入密碼或雜湊。
     request.session.clear()
@@ -130,7 +145,7 @@ async def login(
         "username": user["username"],
         "role": user["role"],
     }
-    destination = "/space/admin/rooms" if user["role"] == "admin" else "/"
+    destination = safe_next(next) or ("/space/admin/rooms" if user["role"] == "admin" else "/")
     return RedirectResponse(destination, status_code=303)
 
 
