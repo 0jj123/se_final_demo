@@ -2,7 +2,7 @@
 from datetime import date, datetime
 
 from fastapi import APIRouter, Request, Depends, HTTPException
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 
 from db import getDB
@@ -23,17 +23,19 @@ ALLOWED_ROLES = ("teacher", "admin")
 
 NOT_LOGGED_IN = "權限不足，請先登入。"
 WRONG_ROLE = "權限不足，只有老師與管理員可以使用排課功能。"
+ADMIN_ONLY = "權限不足，只有管理員可以使用這個功能。"
 
 
 def login_url(next_path: str = "/schedule/") -> str:
 	return "/login?" + urlencode({"next": next_path})
 
 
-def check_access(request: Request):
-	"""檢查是否可以使用排課功能。
+def check_access(request: Request, admin_only: bool = False):
+	"""檢查是否可以使用排課功能（admin_only=True 時只限管理員）。
 	沒權限時不回傳 JSON 錯誤，而是回傳一個會跳出提示視窗、再轉頁的畫面。"""
 	user = get_current_user(request)
-	if user and user.get("role") in ALLOWED_ROLES:
+	roles = ("admin",) if admin_only else ALLOWED_ROLES
+	if user and user.get("role") in roles:
 		return user, None
 	if not user:
 		# 直接開網址（GET）登入後回到同一頁；表單送出（POST）則回排課首頁
@@ -42,7 +44,7 @@ def check_access(request: Request):
 			back += "?" + request.url.query
 		message, target = NOT_LOGGED_IN, login_url(back if request.method == "GET" else "/schedule/")
 	else:
-		message, target = WRONG_ROLE, "/schedule/"
+		message, target = (ADMIN_ONLY if admin_only else WRONG_ROLE), "/schedule/"
 	response = templates.TemplateResponse(
 		request,
 		"schedule/need_login.html",
@@ -220,7 +222,8 @@ async def index(request: Request, conn=Depends(getDB)):
 		{"uid": user["id"]},
 	)
 	courses = await cursor.fetchall()
-	return render(request, "index.html", {"courses": courses})
+	conflict_count = len(await list_conflict_pairs(conn)) if user["role"] == "admin" else 0
+	return render(request, "index.html", {"courses": courses, "conflict_count": conflict_count})
 
 
 # =====================================
@@ -457,3 +460,162 @@ async def delete_slot(request: Request, slot_id: int, conn=Depends(getDB)):
 	await conn.commit()
 	set_flash(request, "時段已刪除。")
 	return RedirectResponse(f"/schedule/courses/{course['id']}", status_code=303)
+
+
+# =====================================
+# 4. 管理員：衝突清單
+# =====================================
+
+async def list_conflict_pairs(conn, start: date | None = None, end: date | None = None):
+	"""列出所有互相衝突的兩個時段：同一天、時間重疊，且同教室或同老師。
+	start / end 有給時只找該日期範圍（含 start、不含 end）。"""
+	cursor = await conn.execute(
+		"""
+		SELECT a.schedule_date,
+		       a.id AS a_id, a.start_time AS a_start, a.end_time AS a_end,
+		       ca.id AS a_course_id, ca.name AS a_course, ua.username AS a_teacher, ra.code AS a_room,
+		       b.id AS b_id, b.start_time AS b_start, b.end_time AS b_end,
+		       cb.id AS b_course_id, cb.name AS b_course, ub.username AS b_teacher, rb.code AS b_room,
+		       (a.room_id = b.room_id) AS same_room,
+		       (ca.teacher_id IS NOT NULL AND ca.teacher_id = cb.teacher_id) AS same_teacher
+		FROM course_schedules a
+		JOIN course_schedules b
+		  ON a.id < b.id                          -- 每組衝突只列一次
+		 AND a.schedule_date = b.schedule_date
+		 AND a.start_time < b.end_time
+		 AND b.start_time < a.end_time
+		JOIN courses ca ON ca.id = a.course_id
+		JOIN courses cb ON cb.id = b.course_id
+		JOIN rooms ra ON ra.id = a.room_id
+		JOIN rooms rb ON rb.id = b.room_id
+		LEFT JOIN users ua ON ua.id = ca.teacher_id
+		LEFT JOIN users ub ON ub.id = cb.teacher_id
+		WHERE (a.room_id = b.room_id
+		       OR (ca.teacher_id IS NOT NULL AND ca.teacher_id = cb.teacher_id))
+		  AND (%(start)s::date IS NULL OR a.schedule_date >= %(start)s::date)
+		  AND (%(end)s::date IS NULL OR a.schedule_date < %(end)s::date)
+		ORDER BY a.schedule_date, a.start_time, b.start_time
+		""",
+		{"start": start, "end": end},
+	)
+	return await cursor.fetchall()
+
+
+@router.get("/conflicts")
+async def conflicts_page(request: Request, conn=Depends(getDB)):
+	user, denied = check_access(request, admin_only=True)
+	if denied:
+		return denied
+	pairs = await list_conflict_pairs(conn)
+	return render(request, "conflicts.html", {"pairs": pairs})
+
+
+# =====================================
+# 5. 管理員：週日曆（FullCalendar）與拖拉改時間
+# =====================================
+
+def api_admin(request: Request):
+	"""給日曆 JS 呼叫的 API：沒權限回 JSON，讓前端顯示訊息。"""
+	user = get_current_user(request)
+	if not user:
+		raise HTTPException(status_code=401, detail=NOT_LOGGED_IN)
+	if user.get("role") != "admin":
+		raise HTTPException(status_code=403, detail=ADMIN_ONLY)
+	return user
+
+
+@router.get("/calendar")
+async def calendar_page(request: Request, conn=Depends(getDB)):
+	user, denied = check_access(request, admin_only=True)
+	if denied:
+		return denied
+	# ?date=2026-12-15 可以直接跳到那一週（衝突清單的連結會用到）
+	initial_date = request.query_params.get("date", "")
+	try:
+		initial_date = date.fromisoformat(initial_date).isoformat()
+	except ValueError:
+		initial_date = ""
+	return render(request, "calendar.html", {
+		"rooms": await list_rooms(conn),
+		"teachers": await list_teachers(conn),
+		"initial_date": initial_date,
+	})
+
+
+@router.get("/api/events")
+async def calendar_events(
+	request: Request,
+	start: str,
+	end: str,
+	room_id: int | None = None,
+	teacher_id: int | None = None,
+	conn=Depends(getDB),
+):
+	"""FullCalendar 換週時會帶 start / end 來查詢這段期間的所有時段。"""
+	api_admin(request)
+	try:
+		start_date = date.fromisoformat(start[:10])
+		end_date = date.fromisoformat(end[:10])
+	except ValueError:
+		raise HTTPException(status_code=400, detail="日期格式錯誤")
+
+	cursor = await conn.execute(
+		"""
+		SELECT s.id, s.schedule_date, s.start_time, s.end_time,
+		       c.id AS course_id, c.name AS course_name,
+		       u.username AS teacher_name, r.code AS room_code
+		FROM course_schedules s
+		JOIN courses c ON c.id = s.course_id
+		JOIN rooms r ON r.id = s.room_id
+		LEFT JOIN users u ON u.id = c.teacher_id
+		WHERE s.schedule_date >= %(start)s AND s.schedule_date < %(end)s
+		  AND (%(room)s::int IS NULL OR s.room_id = %(room)s::int)
+		  AND (%(teacher)s::int IS NULL OR c.teacher_id = %(teacher)s::int)
+		ORDER BY s.schedule_date, s.start_time
+		""",
+		{"start": start_date, "end": end_date, "room": room_id, "teacher": teacher_id},
+	)
+	slots = await cursor.fetchall()
+
+	# 有衝突的時段標成紅色
+	conflict_ids = set()
+	for pair in await list_conflict_pairs(conn, start_date, end_date):
+		conflict_ids.update((pair["a_id"], pair["b_id"]))
+
+	return [
+		{
+			"id": s["id"],
+			"title": f"{s['course_name']}｜{s['room_code']}｜{s['teacher_name'] or '未指派'}",
+			"start": f"{s['schedule_date'].isoformat()}T{s['start_time'].strftime('%H:%M')}",
+			"end": f"{s['schedule_date'].isoformat()}T{s['end_time'].strftime('%H:%M')}",
+			"color": "#d92d20" if s["id"] in conflict_ids else "#1f5fa8",
+			"extendedProps": {"courseId": s["course_id"], "conflict": s["id"] in conflict_ids},
+		}
+		for s in slots
+	]
+
+
+@router.patch("/api/slots/{slot_id}")
+async def move_slot(request: Request, slot_id: int, conn=Depends(getDB)):
+	"""在日曆上拖拉或拉長課程後，更新日期與時間。"""
+	user = api_admin(request)
+	check_csrf(request, request.headers.get("X-CSRF-Token", ""))
+	try:
+		body = await request.json()
+		new_date = date.fromisoformat(str(body["date"]))
+		new_start = datetime.strptime(str(body["start_time"])[:5], "%H:%M").time()
+		new_end = datetime.strptime(str(body["end_time"])[:5], "%H:%M").time()
+	except (ValueError, KeyError, TypeError):
+		raise HTTPException(status_code=400, detail="日期或時間格式錯誤")
+	if new_start >= new_end:
+		raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間，而且課程不能跨日。")
+
+	slot, course = await get_slot_checked(conn, slot_id, user)
+	conflicts = await find_conflicts(conn, course["teacher_id"], slot["room_id"],
+		new_date, new_start, new_end, exclude_slot_id=slot_id)
+	await conn.execute(
+		"UPDATE course_schedules SET schedule_date = %s, start_time = %s, end_time = %s WHERE id = %s",
+		(new_date, new_start, new_end, slot_id),
+	)
+	await conn.commit()
+	return JSONResponse({"ok": True, "conflicts": conflicts})

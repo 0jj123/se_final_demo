@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% import "schedule/_common.html" as ui %}
+{% block title %}衝突清單{% endblock %}
+{% block head %}{{ ui.styles() }}{% endblock %}
+{% block content %}
+<p><a href="/schedule/">← 回課程清單</a>｜<a href="/schedule/calendar">週日曆</a></p>
+<h2>時間衝突的課程（{{ pairs | length }} 組）</h2>
+<p class="sch-muted">同一天、時間重疊，而且「同教室」或「同老師」的時段。點課程名稱可以修改，或到週日曆拖拉調整。</p>
+
+{% if pairs %}
+<table class="sch-table">
+	<thead>
+		<tr><th>日期</th><th>課程 A</th><th>課程 B</th><th>衝突原因</th><th>操作</th></tr>
+	</thead>
+	<tbody>
+	{% for p in pairs %}
+		<tr>
+			<td>{{ p.schedule_date }}</td>
+			<td>
+				<a href="/schedule/courses/{{ p.a_course_id }}">{{ p.a_course }}</a><br>
+				<span class="sch-muted">{{ p.a_start.strftime("%H:%M") }}–{{ p.a_end.strftime("%H:%M") }}｜{{ p.a_room }}｜{{ p.a_teacher or "未指派" }}</span>
+			</td>
+			<td>
+				<a href="/schedule/courses/{{ p.b_course_id }}">{{ p.b_course }}</a><br>
+				<span class="sch-muted">{{ p.b_start.strftime("%H:%M") }}–{{ p.b_end.strftime("%H:%M") }}｜{{ p.b_room }}｜{{ p.b_teacher or "未指派" }}</span>
+			</td>
+			<td>
+				{% if p.same_room %}同教室 {{ p.a_room }}{% endif %}
+				{% if p.same_room and p.same_teacher %}<br>{% endif %}
+				{% if p.same_teacher %}同老師 {{ p.a_teacher }}{% endif %}
+			</td>
+			<td><a href="/schedule/calendar?date={{ p.schedule_date }}">在日曆查看</a></td>
+		</tr>
+	{% endfor %}
+	</tbody>
+</table>
+{% else %}
+<p class="sch-msg success">目前沒有任何時間衝突 🎉</p>
+{% endif %}
+{% endblock %}
