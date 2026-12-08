@@ -178,4 +178,29 @@ COMMIT;
 -- ============================================================
 -- 模組三：志願排課
 -- ============================================================
--- 模組三資料表由負責組員整合；這裡不新增未知的資料表結構。
+-- 老師登記希望的上課時段與教室；管理員可調整全部課程、指派老師。
+-- 一門課（courses）可以有多個上課時段（course_schedules）。
+
+-- 1. 課程資料表
+CREATE TABLE IF NOT EXISTS courses (
+    id          SERIAL PRIMARY KEY,
+    name        VARCHAR(100) NOT NULL,
+    teacher_id  INTEGER REFERENCES users(id),   -- 可為 NULL：管理員先建立課程，之後再指派老師
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 2. 排課時段資料表
+CREATE TABLE IF NOT EXISTS course_schedules (
+    id             SERIAL PRIMARY KEY,
+    course_id      INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    room_id        INTEGER NOT NULL REFERENCES rooms(id),
+    schedule_date  DATE NOT NULL,
+    start_time     TIME NOT NULL,
+    end_time       TIME NOT NULL,
+    created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CHECK (start_time < end_time)
+);
+
+-- 週日曆與衝突檢查都會依「日期、教室」查詢
+CREATE INDEX IF NOT EXISTS idx_course_schedules_date_room
+    ON course_schedules (schedule_date, room_id);
