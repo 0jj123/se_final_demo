@@ -1,21 +1,30 @@
 {% extends "base.html" %}
-{% import "schedule/_common.html" as ui %}
 {% block title %}排課週日曆{% endblock %}
 {% block head %}
-{{ ui.styles() }}
 <style>
-	main { max-width: 1300px; }
-	.cal-toolbar { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+	.app-content { max-width: 1400px; }
+	.cal-toolbar { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; }
+	.cal-toolbar label { flex-direction: column; min-width: 200px; }
 	.cal-legend span { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: middle; margin: 0 4px 0 10px; }
-	#calendar { background: #fff; padding: 12px; border: 1px solid #d9dde3; }
+	#calendar { background: #fff; padding: 16px; border: 1px solid #e4e4e8; border-radius: 10px; }
+	/* FullCalendar 按鈕配合全站深色 */
+	.fc .fc-button-primary { background: #1e2230; border-color: #1e2230; }
+	.fc .fc-button-primary:not(:disabled).fc-button-active, .fc .fc-button-primary:not(:disabled):active { background: #b2410a; border-color: #b2410a; }
 	.fc-event { cursor: grab; }
 </style>
 {% endblock %}
 {% block content %}
-<p><a href="/schedule/">← 回課程清單</a>｜<a href="/schedule/conflicts">衝突清單</a></p>
-<h2>排課週日曆</h2>
+<div class="ui-page-head">
+	<div>
+		<p class="ui-breadcrumb"><a href="/schedule/">排課</a> ／ 管理員</p>
+		<h1>排課週日曆</h1>
+	</div>
+	<div class="ui-actions">
+		<a class="ui-btn" href="/schedule/conflicts">衝突清單</a>
+	</div>
+</div>
 
-<div class="cal-toolbar">
+<div class="cal-toolbar ui-form" style="flex-direction: row">
 	<label>教室
 		<select id="filter-room">
 			<option value="">全部</option>
@@ -29,11 +38,11 @@
 		</select>
 	</label>
 	<span class="cal-legend">
-		<span style="background:#1f5fa8"></span>正常
+		<span style="background:#3b4a6b"></span>正常
 		<span style="background:#d92d20"></span>有衝突
 	</span>
 </div>
-<p class="sch-muted">拖拉課程可以改日期與時間，拉長或縮短下緣可以改結束時間；點課程可以進入課程頁。</p>
+<p class="ui-muted">拖拉課程可以改日期與時間，拉長或縮短下緣可以改結束時間；點課程可以進入課程頁。</p>
 
 <div id="calendar"></div>
 {% endblock %}

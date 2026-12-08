@@ -1,33 +1,46 @@
 {% extends "base.html" %}
 {% import "schedule/_common.html" as ui %}
 {% block title %}{% if slot %}修改時段{% else %}新增時段{% endif %}{% endblock %}
-{% block head %}{{ ui.styles() }}{% endblock %}
 {% block content %}
-<h2>{{ course.name }}：{% if slot %}修改時段{% else %}新增時段{% endif %}</h2>
-{{ ui.error_box(error) }}
+<div class="ui-page-head">
+	<div>
+		<p class="ui-breadcrumb"><a href="/schedule/">排課</a> ／ <a href="/schedule/courses/{{ course.id }}">{{ course.name }}</a></p>
+		<h1>{% if slot %}修改時段{% else %}新增時段{% endif %}</h1>
+	</div>
+</div>
 
-<form class="sch-form" method="post"
-      action="{% if slot %}/schedule/slots/{{ slot.id }}/edit{% else %}/schedule/courses/{{ course.id }}/slots/new{% endif %}">
-	<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<div class="ui-card" style="max-width: 520px">
+	{{ ui.error_box(error) }}
+	<form class="ui-form" method="post"
+	      action="{% if slot %}/schedule/slots/{{ slot.id }}/edit{% else %}/schedule/courses/{{ course.id }}/slots/new{% endif %}">
+		<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-	<label for="schedule_date">日期</label>
-	<input id="schedule_date" type="date" name="schedule_date" required value="{{ values.schedule_date or '' }}">
+		<label>日期
+			<input type="date" name="schedule_date" required value="{{ values.schedule_date or '' }}">
+		</label>
 
-	<label for="start_time">開始時間</label>
-	<input id="start_time" type="time" name="start_time" required value="{{ values.start_time or '' }}">
+		<div class="ui-grid-2">
+			<label>開始時間
+				<input type="time" name="start_time" required value="{{ values.start_time or '' }}">
+			</label>
+			<label>結束時間
+				<input type="time" name="end_time" required value="{{ values.end_time or '' }}">
+			</label>
+		</div>
 
-	<label for="end_time">結束時間</label>
-	<input id="end_time" type="time" name="end_time" required value="{{ values.end_time or '' }}">
+		<label>希望的教室
+			<select name="room_id" required>
+				<option value="">請選擇教室</option>
+				{% for r in rooms %}
+				<option value="{{ r.id }}" {% if values.room_id == r.id|string %}selected{% endif %}>{{ r.code }} {{ r.name }}</option>
+				{% endfor %}
+			</select>
+		</label>
 
-	<label for="room_id">希望的教室</label>
-	<select id="room_id" name="room_id" required>
-		<option value="">請選擇教室</option>
-		{% for r in rooms %}
-		<option value="{{ r.id }}" {% if values.room_id == r.id|string %}selected{% endif %}>{{ r.code }} {{ r.name }}</option>
-		{% endfor %}
-	</select>
-
-	<button type="submit">儲存</button>
-	<a href="/schedule/courses/{{ course.id }}">取消</a>
-</form>
+		<div class="ui-actions">
+			<button type="submit" class="ui-btn ui-btn-primary">儲存</button>
+			<a class="ui-btn" href="/schedule/courses/{{ course.id }}">取消</a>
+		</div>
+	</form>
+</div>
 {% endblock %}

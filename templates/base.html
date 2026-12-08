@@ -4,29 +4,57 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>{% block title %}管院空間與排課系統{% endblock %}</title>
-	<style>
-		body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; }
-		nav { background: #1f3a5f; padding: 12px 20px; display: flex; gap: 16px; align-items: center; }
-		nav a { color: #fff; text-decoration: none; }
-		nav .right { margin-left: auto; color: #fff; }
-		main { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
-	</style>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+	{# 全站共用樣式；各頁自己的 <style> 放在 block head，會蓋過共用樣式 #}
+	<link rel="stylesheet" href="/static/css/common.css">
 	{% block head %}{% endblock %}
 </head>
 <body>
-<nav>
-	<a href="/">首頁</a>
-	<a href="/space/">空間查詢</a>
-	<a href="/booking/">預約借用</a>
-	<a href="/schedule/">排課</a>
-	<span class="right">
-		{% if user %}{{ user.username }}（{{ user.role }}） <a href="/logout">登出</a>
-		{% else %}<a href="/login">登入</a>{% endif %}
-	</span>
-</nav>
-<main>
-{% block content %}{% endblock %}
-</main>
+{# 有些頁面沒有傳 user 進來，就從 session 讀，側欄才能正確顯示登入狀態 #}
+{% set current_user = user or request.session.get("user") %}
+{% set path = request.url.path %}
+<div class="app-shell">
+	<aside class="app-sidebar">
+		<a class="app-brand" href="/">管院空間與排課</a>
+		<a class="app-nav-link {% if path == '/' %}is-active{% endif %}" href="/">首頁</a>
+
+		{% if current_user and current_user.role == "admin" %}
+		{# 管理員：只顯示各模組的管理頁面（前台頁面從首頁卡片進入） #}
+		<span class="app-nav-group">帳號管理</span>
+		<a class="app-nav-link app-nav-sub {% if path.startswith('/admin/users') %}is-active{% endif %}" href="/admin/users">帳號審核</a>
+		<span class="app-nav-group">空間管理</span>
+		<a class="app-nav-link app-nav-sub {% if path.startswith('/space/admin') %}is-active{% endif %}" href="/space/admin/rooms">教室管理</a>
+		<span class="app-nav-group">預約管理</span>
+		<a class="app-nav-link app-nav-sub {% if path.startswith('/booking/admin') %}is-active{% endif %}" href="/booking/admin">預約審核</a>
+		<span class="app-nav-group">排課管理</span>
+		<a class="app-nav-link app-nav-sub {% if path.startswith('/schedule') and path not in ('/schedule/calendar', '/schedule/conflicts') %}is-active{% endif %}" href="/schedule/">課程管理</a>
+		<a class="app-nav-link app-nav-sub {% if path == '/schedule/calendar' %}is-active{% endif %}" href="/schedule/calendar">排課週日曆</a>
+		<a class="app-nav-link app-nav-sub {% if path == '/schedule/conflicts' %}is-active{% endif %}" href="/schedule/conflicts">排課衝突</a>
+		{% else %}
+		{# 一般使用者、老師、未登入：前台功能 #}
+		<a class="app-nav-link {% if path.startswith('/space') %}is-active{% endif %}" href="/space/">空間查詢</a>
+		<a class="app-nav-link {% if path.startswith('/booking') %}is-active{% endif %}" href="/booking/">預約借用</a>
+		<a class="app-nav-link {% if path.startswith('/schedule') %}is-active{% endif %}" href="/schedule/">排課</a>
+		{% endif %}
+
+		<div class="app-user">
+			{% if current_user %}
+			<strong>{{ current_user.username }}</strong>
+			<span>（{{ {'admin': '管理員', 'teacher': '老師', 'user': '一般使用者'}.get(current_user.role, current_user.role) }}）</span><br>
+			<a href="/logout">登出</a>
+			{% else %}
+			<a href="/login">登入</a>｜<a href="/register">註冊</a>
+			{% endif %}
+		</div>
+	</aside>
+	<main class="app-main">
+		<div class="app-content">
+		{% block content %}{% endblock %}
+		</div>
+	</main>
+</div>
 {% block scripts %}{% endblock %}
 </body>
 </html>

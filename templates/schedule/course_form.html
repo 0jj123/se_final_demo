@@ -1,29 +1,39 @@
 {% extends "base.html" %}
 {% import "schedule/_common.html" as ui %}
 {% block title %}{% if course %}修改課程{% else %}新增課程{% endif %}{% endblock %}
-{% block head %}{{ ui.styles() }}{% endblock %}
 {% block content %}
-<h2>{% if course %}修改課程{% else %}新增課程{% endif %}</h2>
-{{ ui.error_box(error) }}
+<div class="ui-page-head">
+	<div>
+		<p class="ui-breadcrumb"><a href="/schedule/">排課</a>{% if course %} ／ <a href="/schedule/courses/{{ course.id }}">{{ course.name }}</a>{% endif %}</p>
+		<h1>{% if course %}修改課程{% else %}新增課程{% endif %}</h1>
+	</div>
+</div>
 
-<form class="sch-form" method="post"
-      action="{% if course %}/schedule/courses/{{ course.id }}/edit{% else %}/schedule/courses/new{% endif %}">
-	<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<div class="ui-card" style="max-width: 520px">
+	{{ ui.error_box(error) }}
+	<form class="ui-form" method="post"
+	      action="{% if course %}/schedule/courses/{{ course.id }}/edit{% else %}/schedule/courses/new{% endif %}">
+		<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-	<label for="name">課程名稱</label>
-	<input id="name" name="name" maxlength="100" required value="{{ values.name or '' }}">
+		<label>課程名稱
+			<input name="name" maxlength="100" required value="{{ values.name or '' }}">
+		</label>
 
-	{% if user.role == "admin" %}
-	<label for="teacher_id">授課老師</label>
-	<select id="teacher_id" name="teacher_id">
-		<option value="">（暫不指派）</option>
-		{% for t in teachers %}
-		<option value="{{ t.id }}" {% if values.teacher_id == t.id %}selected{% endif %}>{{ t.username }}</option>
-		{% endfor %}
-	</select>
-	{% endif %}
+		{% if user.role == "admin" %}
+		<label>授課老師
+			<select name="teacher_id">
+				<option value="">（暫不指派）</option>
+				{% for t in teachers %}
+				<option value="{{ t.id }}" {% if values.teacher_id == t.id %}selected{% endif %}>{{ t.username }}</option>
+				{% endfor %}
+			</select>
+		</label>
+		{% endif %}
 
-	<button type="submit">儲存</button>
-	<a href="{% if course %}/schedule/courses/{{ course.id }}{% else %}/schedule/{% endif %}">取消</a>
-</form>
+		<div class="ui-actions">
+			<button type="submit" class="ui-btn ui-btn-primary">儲存</button>
+			<a class="ui-btn" href="{% if course %}/schedule/courses/{{ course.id }}{% else %}/schedule/{% endif %}">取消</a>
+		</div>
+	</form>
+</div>
 {% endblock %}
