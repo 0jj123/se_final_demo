@@ -1,6 +1,60 @@
 {% extends "base.html" %}
-{% block title %}模組三：志願排課{% endblock %}
+{% import "schedule/_common.html" as ui %}
+{% block title %}志願排課{% endblock %}
+{% block head %}{{ ui.styles() }}{% endblock %}
 {% block content %}
-<h2>模組三：志願排課</h2>
-<p>TODO</p>
+{% if denied_message %}
+{# 沒登入或不是老師／管理員：照常顯示頁面，按下操作才跳出提示 #}
+<h2>志願排課</h2>
+<p class="sch-muted">老師可以登記希望的上課日期、時段與教室；管理員可以管理所有課程、指派老師。</p>
+<p><a href="/schedule/courses/new" data-denied>＋ 新增課程</a></p>
+<p class="sch-muted">登入老師或管理員帳號後，這裡會列出你的課程。</p>
+{% else %}
+<h2>{% if user.role == "admin" %}所有課程{% else %}我的課程{% endif %}</h2>
+{{ ui.flash_box(flash) }}
+
+<p><a href="/schedule/courses/new">＋ 新增課程</a></p>
+{% endif %}
+
+{% if courses %}
+<table class="sch-table">
+	<thead>
+		<tr>
+			<th>課程名稱</th>
+			{% if user.role == "admin" %}<th>授課老師</th>{% endif %}
+			<th>時段數</th>
+			<th>下次上課</th>
+			<th>操作</th>
+		</tr>
+	</thead>
+	<tbody>
+	{% for c in courses %}
+		<tr>
+			<td><a href="/schedule/courses/{{ c.id }}">{{ c.name }}</a></td>
+			{% if user.role == "admin" %}<td>{{ c.teacher_name or "（未指派）" }}</td>{% endif %}
+			<td>{{ c.slot_count }}</td>
+			<td>{{ c.next_date or "—" }}</td>
+			<td><a href="/schedule/courses/{{ c.id }}">管理時段</a></td>
+		</tr>
+	{% endfor %}
+	</tbody>
+</table>
+{% elif not denied_message %}
+<p class="sch-muted">目前還沒有課程，先新增一門課吧。</p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if denied_message %}
+<script>
+	document.querySelectorAll("[data-denied]").forEach((el) => {
+		el.addEventListener("click", (event) => {
+			event.preventDefault();
+			alert({{ denied_message | tojson }});
+			const target = {{ denied_target | tojson }};
+			if (target) location.href = target;
+		});
+	});
+</script>
+{% endif %}
 {% endblock %}

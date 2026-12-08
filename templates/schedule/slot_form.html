@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "schedule/_common.html" as ui %}
+{% block title %}{% if slot %}修改時段{% else %}新增時段{% endif %}{% endblock %}
+{% block head %}{{ ui.styles() }}{% endblock %}
+{% block content %}
+<h2>{{ course.name }}：{% if slot %}修改時段{% else %}新增時段{% endif %}</h2>
+{{ ui.error_box(error) }}
+
+<form class="sch-form" method="post"
+      action="{% if slot %}/schedule/slots/{{ slot.id }}/edit{% else %}/schedule/courses/{{ course.id }}/slots/new{% endif %}">
+	<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+	<label for="schedule_date">日期</label>
+	<input id="schedule_date" type="date" name="schedule_date" required value="{{ values.schedule_date or '' }}">
+
+	<label for="start_time">開始時間</label>
+	<input id="start_time" type="time" name="start_time" required value="{{ values.start_time or '' }}">
+
+	<label for="end_time">結束時間</label>
+	<input id="end_time" type="time" name="end_time" required value="{{ values.end_time or '' }}">
+
+	<label for="room_id">希望的教室</label>
+	<select id="room_id" name="room_id" required>
+		<option value="">請選擇教室</option>
+		{% for r in rooms %}
+		<option value="{{ r.id }}" {% if values.room_id == r.id|string %}selected{% endif %}>{{ r.code }} {{ r.name }}</option>
+		{% endfor %}
+	</select>
+
+	<button type="submit">儲存</button>
+	<a href="/schedule/courses/{{ course.id }}">取消</a>
+</form>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% import "schedule/_common.html" as ui %}
+{% block title %}{{ course.name }}{% endblock %}
+{% block head %}{{ ui.styles() }}{% endblock %}
+{% block content %}
+<p><a href="/schedule/">← 回課程清單</a></p>
+<h2>{{ course.name }}</h2>
+<p class="sch-muted">授課老師：{{ course.teacher_name or "（未指派）" }}</p>
+{{ ui.flash_box(flash) }}
+
+<div class="sch-actions">
+	<a href="/schedule/courses/{{ course.id }}/slots/new">＋ 新增時段</a>
+	<a href="/schedule/courses/{{ course.id }}/edit">修改課程</a>
+	<form method="post" action="/schedule/courses/{{ course.id }}/delete"
+	      onsubmit='return confirm({{ ("確定刪除「" ~ course.name ~ "」？所有時段會一起刪除。") | tojson }});'>
+		<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+		<button type="submit" class="danger">刪除課程</button>
+	</form>
+</div>
+
+<h3>上課時段</h3>
+{% if slots %}
+<table class="sch-table">
+	<thead>
+		<tr><th>日期</th><th>時間</th><th>教室</th><th>操作</th></tr>
+	</thead>
+	<tbody>
+	{% for s in slots %}
+		<tr>
+			<td>{{ s.schedule_date }}</td>
+			<td>{{ s.start_time.strftime("%H:%M") }}–{{ s.end_time.strftime("%H:%M") }}</td>
+			<td>{{ s.room_code }} {{ s.room_name }}</td>
+			<td class="sch-actions">
+				<a href="/schedule/slots/{{ s.id }}/edit">修改</a>
+				<form method="post" action="/schedule/slots/{{ s.id }}/delete"
+				      onsubmit="return confirm('確定刪除這個時段？');">
+					<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+					<button type="submit" class="danger">刪除</button>
+				</form>
+			</td>
+		</tr>
+	{% endfor %}
+	</tbody>
+</table>
+{% else %}
+<p class="sch-muted">還沒有任何時段。</p>
+{% endif %}
+{% endblock %}

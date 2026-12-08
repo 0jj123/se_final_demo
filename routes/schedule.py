@@ -1,15 +1,459 @@
 # 模組三：志願排課
-from fastapi import APIRouter, Request, Depends
+from datetime import date, datetime
+
+from fastapi import APIRouter, Request, Depends, HTTPException
+from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
+
 from db import getDB
-from routes.auth import get_current_user, require_login
+from urllib.parse import urlencode
+
+from routes.auth import get_current_user, csrf_token, check_csrf
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
 
+# 排課功能只開放老師與管理員
+ALLOWED_ROLES = ("teacher", "admin")
+
+
+# =====================================
+# 共用工具
+# =====================================
+
+NOT_LOGGED_IN = "權限不足，請先登入。"
+WRONG_ROLE = "權限不足，只有老師與管理員可以使用排課功能。"
+
+
+def login_url(next_path: str = "/schedule/") -> str:
+	return "/login?" + urlencode({"next": next_path})
+
+
+def check_access(request: Request):
+	"""檢查是否可以使用排課功能。
+	沒權限時不回傳 JSON 錯誤，而是回傳一個會跳出提示視窗、再轉頁的畫面。"""
+	user = get_current_user(request)
+	if user and user.get("role") in ALLOWED_ROLES:
+		return user, None
+	if not user:
+		# 直接開網址（GET）登入後回到同一頁；表單送出（POST）則回排課首頁
+		back = request.url.path
+		if request.method == "GET" and request.url.query:
+			back += "?" + request.url.query
+		message, target = NOT_LOGGED_IN, login_url(back if request.method == "GET" else "/schedule/")
+	else:
+		message, target = WRONG_ROLE, "/schedule/"
+	response = templates.TemplateResponse(
+		request,
+		"schedule/need_login.html",
+		{"user": user, "message": message, "target": target},
+		status_code=401 if not user else 403,
+	)
+	return user, response
+
+
+def render(request: Request, name: str, context: dict, status_code: int = 200):
+	"""每個排課頁面都需要的共用資料：登入者、CSRF、一次性提示訊息。"""
+	context.setdefault("user", get_current_user(request))
+	context.setdefault("csrf_token", csrf_token(request))
+	context.setdefault("flash", request.session.pop("schedule_flash", None))
+	return templates.TemplateResponse(request, f"schedule/{name}", context, status_code=status_code)
+
+
+def set_flash(request: Request, message: str, kind: str = "success", details: list | None = None):
+	request.session["schedule_flash"] = {"message": message, "kind": kind, "details": details or []}
+
+
+async def get_course_checked(conn, course_id: int, user: dict):
+	"""取得課程並檢查權限：管理員可看全部，老師只能看自己的課。"""
+	cursor = await conn.execute(
+		"""
+		SELECT c.id, c.name, c.teacher_id, u.username AS teacher_name
+		FROM courses c
+		LEFT JOIN users u ON u.id = c.teacher_id
+		WHERE c.id = %s
+		""",
+		(course_id,),
+	)
+	course = await cursor.fetchone()
+	if not course:
+		raise HTTPException(status_code=404, detail="找不到這門課程")
+	if user["role"] != "admin" and course["teacher_id"] != user["id"]:
+		raise HTTPException(status_code=403, detail="只能管理自己的課程")
+	return course
+
+
+async def get_slot_checked(conn, slot_id: int, user: dict):
+	"""取得時段，並用所屬課程檢查權限。"""
+	cursor = await conn.execute("SELECT * FROM course_schedules WHERE id = %s", (slot_id,))
+	slot = await cursor.fetchone()
+	if not slot:
+		raise HTTPException(status_code=404, detail="找不到這個時段")
+	course = await get_course_checked(conn, slot["course_id"], user)
+	return slot, course
+
+
+async def list_rooms(conn):
+	cursor = await conn.execute("SELECT id, code, name FROM rooms ORDER BY code")
+	return await cursor.fetchall()
+
+
+async def list_teachers(conn):
+	cursor = await conn.execute(
+		"SELECT id, username FROM users WHERE role = 'teacher' AND status = 'approved' ORDER BY username"
+	)
+	return await cursor.fetchall()
+
+
+async def find_conflicts(conn, teacher_id, room_id, schedule_date, start_time, end_time, exclude_slot_id=None):
+	"""找出同一天、時間重疊，且「同教室」或「同老師」的其他時段。"""
+	cursor = await conn.execute(
+		"""
+		SELECT s.id, s.schedule_date, s.start_time, s.end_time,
+		       c.name AS course_name, u.username AS teacher_name,
+		       r.code AS room_code,
+		       (s.room_id = %(room_id)s) AS same_room,
+		       (c.teacher_id IS NOT NULL AND c.teacher_id = %(teacher_id)s) AS same_teacher
+		FROM course_schedules s
+		JOIN courses c ON c.id = s.course_id
+		JOIN rooms r ON r.id = s.room_id
+		LEFT JOIN users u ON u.id = c.teacher_id
+		WHERE s.schedule_date = %(date)s
+		  AND s.start_time < %(end)s
+		  AND %(start)s < s.end_time
+		  AND (s.room_id = %(room_id)s
+		       OR (c.teacher_id IS NOT NULL AND c.teacher_id = %(teacher_id)s))
+		  AND s.id <> COALESCE(%(exclude)s, -1)
+		ORDER BY s.start_time
+		""",
+		{
+			"room_id": room_id,
+			"teacher_id": teacher_id,
+			"date": schedule_date,
+			"start": start_time,
+			"end": end_time,
+			"exclude": exclude_slot_id,
+		},
+	)
+	rows = await cursor.fetchall()
+	messages = []
+	for row in rows:
+		reasons = []
+		if row["same_room"]:
+			reasons.append(f"同教室 {row['room_code']}")
+		if row["same_teacher"]:
+			reasons.append(f"同老師 {row['teacher_name']}")
+		messages.append(
+			f"{row['course_name']}（{row['start_time']:%H:%M}–{row['end_time']:%H:%M}，{'、'.join(reasons)}）"
+		)
+	return messages
+
+
+def parse_slot_form(form):
+	"""把表單轉成正確型別；有錯就回傳錯誤訊息。"""
+	values = {
+		"schedule_date": str(form.get("schedule_date", "")).strip(),
+		"start_time": str(form.get("start_time", "")).strip(),
+		"end_time": str(form.get("end_time", "")).strip(),
+		"room_id": str(form.get("room_id", "")).strip(),
+	}
+	try:
+		parsed = {
+			"schedule_date": date.fromisoformat(values["schedule_date"]),
+			"start_time": datetime.strptime(values["start_time"][:5], "%H:%M").time(),
+			"end_time": datetime.strptime(values["end_time"][:5], "%H:%M").time(),
+			"room_id": int(values["room_id"]),
+		}
+	except ValueError:
+		return values, None, "請完整填寫日期、開始時間、結束時間與教室。"
+	if parsed["start_time"] >= parsed["end_time"]:
+		return values, None, "結束時間必須晚於開始時間。"
+	return values, parsed, ""
+
+
+async def parse_teacher_id(conn, form, user):
+	"""老師建立的課一定是自己的；管理員可指派老師或先不指派。"""
+	if user["role"] != "admin":
+		return user["id"], ""
+	raw = str(form.get("teacher_id", "")).strip()
+	if not raw:
+		return None, ""
+	try:
+		teacher_id = int(raw)
+	except ValueError:
+		return None, "授課老師選擇錯誤。"
+	teachers = await list_teachers(conn)
+	if teacher_id not in {t["id"] for t in teachers}:
+		return None, "授課老師必須是已核准的老師帳號。"
+	return teacher_id, ""
+
+
+# =====================================
+# 1. 我的課程清單
+# =====================================
 
 @router.get("/")
-async def index(request: Request):
-	return templates.TemplateResponse(request, "schedule/index.html", {"user": get_current_user(request)})
+async def index(request: Request, conn=Depends(getDB)):
+	user = get_current_user(request)
+	if not user or user.get("role") not in ALLOWED_ROLES:
+		# 沒權限也正常顯示頁面；按下任何操作時才跳出提示
+		return render(request, "index.html", {
+			"courses": [],
+			"denied_message": WRONG_ROLE if user else NOT_LOGGED_IN,
+			"denied_target": "" if user else login_url("/schedule/"),
+		})
 
-# TODO: 在這裡加你的功能
+	# 管理員看全部課程；老師只看自己的
+	where = "" if user["role"] == "admin" else "WHERE c.teacher_id = %(uid)s"
+	cursor = await conn.execute(
+		f"""
+		SELECT c.id, c.name, u.username AS teacher_name,
+		       COUNT(s.id) AS slot_count,
+		       MIN(s.schedule_date) FILTER (WHERE s.schedule_date >= CURRENT_DATE) AS next_date
+		FROM courses c
+		LEFT JOIN users u ON u.id = c.teacher_id
+		LEFT JOIN course_schedules s ON s.course_id = c.id
+		{where}
+		GROUP BY c.id, u.username
+		ORDER BY c.id DESC
+		""",
+		{"uid": user["id"]},
+	)
+	courses = await cursor.fetchall()
+	return render(request, "index.html", {"courses": courses})
+
+
+# =====================================
+# 2. 新增 / 修改 / 刪除課程
+# =====================================
+
+@router.get("/courses/new")
+async def new_course_page(request: Request, conn=Depends(getDB)):
+	user, denied = check_access(request)
+	if denied:
+		return denied
+	teachers = await list_teachers(conn) if user["role"] == "admin" else []
+	return render(request, "course_form.html", {"course": None, "teachers": teachers, "values": {}, "error": ""})
+
+
+@router.post("/courses/new")
+async def create_course(request: Request, conn=Depends(getDB)):
+	user, denied = check_access(request)
+	if denied:
+		return denied
+	form = await request.form()
+	check_csrf(request, str(form.get("csrf_token", "")))
+
+	name = str(form.get("name", "")).strip()
+	teacher_id, error = await parse_teacher_id(conn, form, user)
+	if not error and not name:
+		error = "課程名稱不能空白。"
+	if not error and len(name) > 100:
+		error = "課程名稱最多 100 個字。"
+	if error:
+		teachers = await list_teachers(conn) if user["role"] == "admin" else []
+		values = {"name": name, "teacher_id": teacher_id}
+		return render(request, "course_form.html",
+			{"course": None, "teachers": teachers, "values": values, "error": error}, 400)
+
+	cursor = await conn.execute(
+		"INSERT INTO courses (name, teacher_id) VALUES (%s, %s) RETURNING id",
+		(name, teacher_id),
+	)
+	course = await cursor.fetchone()
+	await conn.commit()
+	set_flash(request, f"已新增課程「{name}」，接著新增上課時段。")
+	return RedirectResponse(f"/schedule/courses/{course['id']}", status_code=303)
+
+
+@router.get("/courses/{course_id}")
+async def course_detail(request: Request, course_id: int, conn=Depends(getDB)):
+	user, denied = check_access(request)
+	if denied:
+		return denied
+	course = await get_course_checked(conn, course_id, user)
+	cursor = await conn.execute(
+		"""
+		SELECT s.id, s.schedule_date, s.start_time, s.end_time, r.code AS room_code, r.name AS room_name
+		FROM course_schedules s
+		JOIN rooms r ON r.id = s.room_id
+		WHERE s.course_id = %s
+		ORDER BY s.schedule_date, s.start_time
+		""",
+		(course_id,),
+	)
+	slots = await cursor.fetchall()
+	return render(request, "course_detail.html", {"course": course, "slots": slots})
+
+
+@router.get("/courses/{course_id}/edit")
+async def edit_course_page(request: Request, course_id: int, conn=Depends(getDB)):
+	user, denied = check_access(request)
+	if denied:
+		return denied
+	course = await get_course_checked(conn, course_id, user)
+	teachers = await list_teachers(conn) if user["role"] == "admin" else []
+	values = {"name": course["name"], "teacher_id": course["teacher_id"]}
+	return render(request, "course_form.html", {"course": course, "teachers": teachers, "values": values, "error": ""})
+
+
+@router.post("/courses/{course_id}/edit")
+async def update_course(request: Request, course_id: int, conn=Depends(getDB)):
+	user, denied = check_access(request)
+	if denied:
+		return denied
+	course = await get_course_checked(conn, course_id, user)
+	form = await request.form()
+	check_csrf(request, str(form.get("csrf_token", "")))
+
+	name = str(form.get("name", "")).strip()
+	if user["role"] == "admin":
+		teacher_id, error = await parse_teacher_id(conn, form, user)
+	else:
+		teacher_id, error = course["teacher_id"], ""   # 老師不能把課轉給別人
+	if not error and not name:
+		error = "課程名稱不能空白。"
+	if not error and len(name) > 100:
+		error = "課程名稱最多 100 個字。"
+	if error:
+		teachers = await list_teachers(conn) if user["role"] == "admin" else []
+		values = {"name": name, "teacher_id": teacher_id}
+		return render(request, "course_form.html",
+			{"course": course, "teachers": teachers, "values": values, "error": error}, 400)
+
+	await conn.execute(
+		"UPDATE courses SET name = %s, teacher_id = %s WHERE id = %s",
+		(name, teacher_id, course_id),
+	)
+	await conn.commit()
+	set_flash(request, "課程已更新。")
+	return RedirectResponse(f"/schedule/courses/{course_id}", status_code=303)
+
+
+@router.post("/courses/{course_id}/delete")
+async def delete_course(request: Request, course_id: int, conn=Depends(getDB)):
+	user, denied = check_access(request)
+	if denied:
+		return denied
+	course = await get_course_checked(conn, course_id, user)
+	form = await request.form()
+	check_csrf(request, str(form.get("csrf_token", "")))
+
+	# course_schedules 設定 ON DELETE CASCADE，時段會一起刪除
+	await conn.execute("DELETE FROM courses WHERE id = %s", (course_id,))
+	await conn.commit()
+	set_flash(request, f"已刪除課程「{course['name']}」及其所有時段。")
+	return RedirectResponse("/schedule/", status_code=303)
+
+
+# =====================================
+# 3. 新增 / 修改 / 刪除上課時段
+# =====================================
+
+@router.get("/courses/{course_id}/slots/new")
+async def new_slot_page(request: Request, course_id: int, conn=Depends(getDB)):
+	user, denied = check_access(request)
+	if denied:
+		return denied
+	course = await get_course_checked(conn, course_id, user)
+	return render(request, "slot_form.html",
+		{"course": course, "slot": None, "rooms": await list_rooms(conn), "values": {}, "error": ""})
+
+
+@router.post("/courses/{course_id}/slots/new")
+async def create_slot(request: Request, course_id: int, conn=Depends(getDB)):
+	user, denied = check_access(request)
+	if denied:
+		return denied
+	course = await get_course_checked(conn, course_id, user)
+	form = await request.form()
+	check_csrf(request, str(form.get("csrf_token", "")))
+
+	values, data, error = parse_slot_form(form)
+	if not error and data["room_id"] not in {r["id"] for r in await list_rooms(conn)}:
+		error = "請選擇有效的教室。"
+	if error:
+		return render(request, "slot_form.html",
+			{"course": course, "slot": None, "rooms": await list_rooms(conn), "values": values, "error": error}, 400)
+
+	# 志願排課：撞課仍可存檔，但提醒使用者；最後由管理員在衝突清單處理
+	conflicts = await find_conflicts(conn, course["teacher_id"], data["room_id"],
+		data["schedule_date"], data["start_time"], data["end_time"])
+	await conn.execute(
+		"""
+		INSERT INTO course_schedules (course_id, room_id, schedule_date, start_time, end_time)
+		VALUES (%s, %s, %s, %s, %s)
+		""",
+		(course_id, data["room_id"], data["schedule_date"], data["start_time"], data["end_time"]),
+	)
+	await conn.commit()
+	if conflicts:
+		set_flash(request, "時段已新增，但與以下課程時間衝突：", "warning", conflicts)
+	else:
+		set_flash(request, "時段已新增。")
+	return RedirectResponse(f"/schedule/courses/{course_id}", status_code=303)
+
+
+@router.get("/slots/{slot_id}/edit")
+async def edit_slot_page(request: Request, slot_id: int, conn=Depends(getDB)):
+	user, denied = check_access(request)
+	if denied:
+		return denied
+	slot, course = await get_slot_checked(conn, slot_id, user)
+	values = {
+		"schedule_date": slot["schedule_date"].isoformat(),
+		"start_time": slot["start_time"].strftime("%H:%M"),
+		"end_time": slot["end_time"].strftime("%H:%M"),
+		"room_id": str(slot["room_id"]),
+	}
+	return render(request, "slot_form.html",
+		{"course": course, "slot": slot, "rooms": await list_rooms(conn), "values": values, "error": ""})
+
+
+@router.post("/slots/{slot_id}/edit")
+async def update_slot(request: Request, slot_id: int, conn=Depends(getDB)):
+	user, denied = check_access(request)
+	if denied:
+		return denied
+	slot, course = await get_slot_checked(conn, slot_id, user)
+	form = await request.form()
+	check_csrf(request, str(form.get("csrf_token", "")))
+
+	values, data, error = parse_slot_form(form)
+	if not error and data["room_id"] not in {r["id"] for r in await list_rooms(conn)}:
+		error = "請選擇有效的教室。"
+	if error:
+		return render(request, "slot_form.html",
+			{"course": course, "slot": slot, "rooms": await list_rooms(conn), "values": values, "error": error}, 400)
+
+	conflicts = await find_conflicts(conn, course["teacher_id"], data["room_id"],
+		data["schedule_date"], data["start_time"], data["end_time"], exclude_slot_id=slot_id)
+	await conn.execute(
+		"""
+		UPDATE course_schedules
+		SET room_id = %s, schedule_date = %s, start_time = %s, end_time = %s
+		WHERE id = %s
+		""",
+		(data["room_id"], data["schedule_date"], data["start_time"], data["end_time"], slot_id),
+	)
+	await conn.commit()
+	if conflicts:
+		set_flash(request, "時段已更新，但與以下課程時間衝突：", "warning", conflicts)
+	else:
+		set_flash(request, "時段已更新。")
+	return RedirectResponse(f"/schedule/courses/{course['id']}", status_code=303)
+
+
+@router.post("/slots/{slot_id}/delete")
+async def delete_slot(request: Request, slot_id: int, conn=Depends(getDB)):
+	user, denied = check_access(request)
+	if denied:
+		return denied
+	slot, course = await get_slot_checked(conn, slot_id, user)
+	form = await request.form()
+	check_csrf(request, str(form.get("csrf_token", "")))
+
+	await conn.execute("DELETE FROM course_schedules WHERE id = %s", (slot_id,))
+	await conn.commit()
+	set_flash(request, "時段已刪除。")
+	return RedirectResponse(f"/schedule/courses/{course['id']}", status_code=303)
