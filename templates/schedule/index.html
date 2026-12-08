@@ -13,7 +13,13 @@
 <h2>{% if user.role == "admin" %}所有課程{% else %}我的課程{% endif %}</h2>
 {{ ui.flash_box(flash) }}
 
-<p><a href="/schedule/courses/new">＋ 新增課程</a></p>
+<p class="sch-actions">
+	<a href="/schedule/courses/new">＋ 新增課程</a>
+	{% if user.role == "admin" %}
+	｜<a href="/schedule/calendar">📅 週日曆</a>
+	｜<a href="/schedule/conflicts">⚠️ 衝突清單（{{ conflict_count }}）</a>
+	{% endif %}
+</p>
 {% endif %}
 
 {% if courses %}

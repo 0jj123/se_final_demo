@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% import "schedule/_common.html" as ui %}
+{% block title %}排課週日曆{% endblock %}
+{% block head %}
+{{ ui.styles() }}
+<style>
+	main { max-width: 1300px; }
+	.cal-toolbar { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+	.cal-legend span { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: middle; margin: 0 4px 0 10px; }
+	#calendar { background: #fff; padding: 12px; border: 1px solid #d9dde3; }
+	.fc-event { cursor: grab; }
+</style>
+{% endblock %}
+{% block content %}
+<p><a href="/schedule/">← 回課程清單</a>｜<a href="/schedule/conflicts">衝突清單</a></p>
+<h2>排課週日曆</h2>
+
+<div class="cal-toolbar">
+	<label>教室
+		<select id="filter-room">
+			<option value="">全部</option>
+			{% for r in rooms %}<option value="{{ r.id }}">{{ r.code }} {{ r.name }}</option>{% endfor %}
+		</select>
+	</label>
+	<label>老師
+		<select id="filter-teacher">
+			<option value="">全部</option>
+			{% for t in teachers %}<option value="{{ t.id }}">{{ t.username }}</option>{% endfor %}
+		</select>
+	</label>
+	<span class="cal-legend">
+		<span style="background:#1f5fa8"></span>正常
+		<span style="background:#d92d20"></span>有衝突
+	</span>
+</div>
+<p class="sch-muted">拖拉課程可以改日期與時間，拉長或縮短下緣可以改結束時間；點課程可以進入課程頁。</p>
+
+<div id="calendar"></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales/zh-tw.global.min.js"></script>
+<script>
+(() => {
+	const csrfToken = {{ csrf_token | tojson }};
+	const initialDate = {{ initial_date | tojson }};
+	const roomSelect = document.getElementById("filter-room");
+	const teacherSelect = document.getElementById("filter-teacher");
+
+	// Date → "2026-12-15" / "09:30"（用本地時間，避免時區位移）
+	const pad = (n) => String(n).padStart(2, "0");
+	const toDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+	const toTime = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+	async function saveMove(info) {
+		const { event } = info;
+		if (!event.end || toDate(event.start) !== toDate(event.end)) {
+			alert("課程不能跨日，已還原。");
+			info.revert();
+			return;
+		}
+		const summary = `${toDate(event.start)} ${toTime(event.start)}–${toTime(event.end)}`;
+		if (!confirm(`將「${event.title}」改到 ${summary}？`)) {
+			info.revert();
+			return;
+		}
+		try {
+			const response = await fetch(`/schedule/api/slots/${event.id}`, {
+				method: "PATCH",
+				credentials: "same-origin",
+				headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRF-Token": csrfToken },
+				body: JSON.stringify({ date: toDate(event.start), start_time: toTime(event.start), end_time: toTime(event.end) }),
+			});
+			const data = await response.json().catch(() => ({}));
+			if (!response.ok) {
+				alert(typeof data.detail === "string" ? data.detail : "儲存失敗，已還原。");
+				info.revert();
+				return;
+			}
+			if (data.conflicts && data.conflicts.length) {
+				alert("已儲存，但與以下課程時間衝突：\n" + data.conflicts.join("\n"));
+			}
+		} catch (error) {
+			alert("無法連線到伺服器，已還原。");
+			info.revert();
+			return;
+		}
+		calendar.refetchEvents();   // 重新整理衝突顏色
+	}
+
+	const calendar = new FullCalendar.Calendar(document.getElementById("calendar"), {
+		initialView: "timeGridWeek",
+		initialDate: initialDate || undefined,
+		locale: "zh-tw",
+		firstDay: 1,
+		height: "auto",
+		allDaySlot: false,
+		slotMinTime: "07:00:00",
+		slotMaxTime: "22:00:00",
+		slotDuration: "00:30:00",
+		snapDuration: "00:10:00",
+		nowIndicator: true,
+		headerToolbar: { left: "prev,next today", center: "title", right: "timeGridWeek,timeGridDay" },
+		editable: true,
+		eventDurationEditable: true,
+		events: async (info, success, failure) => {
+			const params = new URLSearchParams({ start: info.startStr, end: info.endStr });
+			if (roomSelect.value) params.set("room_id", roomSelect.value);
+			if (teacherSelect.value) params.set("teacher_id", teacherSelect.value);
+			try {
+				const response = await fetch(`/schedule/api/events?${params}`, {
+					credentials: "same-origin",
+					headers: { "Accept": "application/json" },
+				});
+				if (!response.ok) throw new Error((await response.json()).detail || "讀取失敗");
+				success(await response.json());
+			} catch (error) {
+				alert("讀取排課資料失敗：" + error.message);
+				failure(error);
+			}
+		},
+		eventDrop: saveMove,
+		eventResize: saveMove,
+		eventClick: (info) => { location.href = `/schedule/courses/${info.event.extendedProps.courseId}`; },
+	});
+	calendar.render();
+	roomSelect.addEventListener("change", () => calendar.refetchEvents());
+	teacherSelect.addEventListener("change", () => calendar.refetchEvents());
+})();
+</script>
+{% endblock %}
