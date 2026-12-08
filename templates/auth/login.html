@@ -7,6 +7,12 @@
   .login-box form { gap: 20px; }
   .login-box input, .login-box button { padding: 10px; font: inherit; min-width: 0; }
   .login-error { color: #b42318; }
+  .demo-accounts { margin-top: 8px; border-top: 1px solid #eee; padding-top: 12px; }
+  .demo-accounts table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .demo-accounts th, .demo-accounts td { padding: 6px 8px; border-bottom: 1px solid #eee; text-align: left; }
+  .demo-accounts tbody tr { cursor: pointer; }
+  .demo-accounts tbody tr:hover { background: #f0f4fa; }
+  .demo-hint { color: #6b7280; font-size: 13px; margin: 4px 0 8px; }
 </style>
 {% endblock %}
 {% block content %}
@@ -15,6 +21,7 @@
   {% if error %}<p class="login-error" role="alert">{{ error }}</p>{% endif %}
   <form action="/login" method="post">
     <input type="hidden" name="token" value="{{ csrf_token }}">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
     <label>帳號
       <input name="username" maxlength="50" autocomplete="username" required>
     </label>
@@ -25,5 +32,33 @@
   </form>
   <p><a href="/register">還沒有帳號？申請註冊</a></p>
   <p><a href="/space/">不登入，直接查詢教室</a></p>
+
+  {% if demo_accounts %}
+  <div class="demo-accounts">
+    <strong>Demo 測試帳號</strong>
+    <p class="demo-hint">點一下該列會自動填入帳號密碼</p>
+    <table>
+      <thead><tr><th>身分</th><th>帳號</th><th>密碼</th></tr></thead>
+      <tbody>
+      {% for a in demo_accounts %}
+        <tr data-username="{{ a.username }}" data-password="{{ a.password }}">
+          <td>{{ a.label }}</td><td>{{ a.username }}</td><td>{{ a.password }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll(".demo-accounts tbody tr").forEach((row) => {
+    row.addEventListener("click", () => {
+      document.querySelector('input[name="username"]').value = row.dataset.username;
+      document.querySelector('input[name="password"]').value = row.dataset.password;
+    });
+  });
+</script>
 {% endblock %}

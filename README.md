@@ -168,7 +168,18 @@ uv run --with-requirements requirements.txt python init_db.py
 2. 等到出現 `Application startup complete`
 3. 打開瀏覽器，前往 👉 http://127.0.0.1:8000
 4. 確認上方導覽列「首頁、空間查詢、預約借用、排課」都點得開
-5. 回到終端機按 `Ctrl + C` 關閉網站
+5. 點右上角「登入」，登入頁下方有 **Demo 測試帳號**表格，點一下就會自動填入帳密：
+
+   | 身分 | 帳號 | 密碼 |
+   |---|---|---|
+   | 管理員 | `admin` | `admin123` |
+   | 老師 | `teacher1` | `teacher1123` |
+   | 老師 | `teacher2` | `teacher2123` |
+   | 一般使用者 | `user1` | `user1123` |
+
+   > 這些帳號是**第一次啟動網站時自動建立**的（終端機會顯示 `✅ 已建立 demo 帳號`），已經存在的同名帳號不會被覆蓋。帳密清單在 `demo_accounts.py`。
+   > 想另外建一個自己的管理員：`uv run --with-requirements requirements.txt python create_admin.py`
+6. 回到終端機按 `Ctrl + C` 關閉網站
 
 > 🪟 Windows 第一次啟動如果跳出防火牆視窗，按「允許」。
 

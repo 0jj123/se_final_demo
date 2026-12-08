@@ -1,0 +1,34 @@
+{# 模組三共用：樣式與提示訊息 #}
+{% macro styles() %}
+<style>
+	.sch-table { width: 100%; border-collapse: collapse; background: #fff; }
+	.sch-table th, .sch-table td { border: 1px solid #d9dde3; padding: 8px 10px; text-align: left; }
+	.sch-table th { background: #eef1f5; }
+	.sch-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+	.sch-actions form { margin: 0; }
+	.sch-form { background: #fff; padding: 16px 20px; border: 1px solid #d9dde3; max-width: 520px; }
+	.sch-form label { display: block; margin: 12px 0 4px; font-weight: 600; }
+	.sch-form input, .sch-form select { width: 100%; padding: 6px 8px; box-sizing: border-box; }
+	.sch-form button { margin-top: 16px; }
+	.sch-msg { padding: 10px 14px; margin-bottom: 16px; border-radius: 4px; }
+	.sch-msg.success { background: #e6f4ea; border: 1px solid #a8d5b5; }
+	.sch-msg.warning { background: #fff4e5; border: 1px solid #f0c27b; }
+	.sch-msg.error   { background: #fdecea; border: 1px solid #f1a9a0; }
+	.sch-msg ul { margin: 6px 0 0; }
+	.sch-muted { color: #6b7280; }
+	button.danger { color: #b42318; }
+</style>
+{% endmacro %}
+
+{% macro flash_box(flash) %}
+{% if flash %}
+<div class="sch-msg {{ flash.kind }}" role="status">
+	{{ flash.message }}
+	{% if flash.details %}<ul>{% for d in flash.details %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro error_box(error) %}
+{% if error %}<div class="sch-msg error" role="alert">{{ error }}</div>{% endif %}
+{% endmacro %}
