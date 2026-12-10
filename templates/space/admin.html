@@ -3,23 +3,47 @@
 {% block title %}教室管理{% endblock %}
 
 {% block content %}
-<h2>教室管理</h2>
-{% if notice %}<p role="status">{{ notice }}</p>{% endif %}
-<p><a href="/space/admin/new">＋新增教室</a></p>
-<p><a href="/space/">返回公開教室清單</a></p>
-<p><a href="/space/map">查看管院平面圖</a></p>
+<header class="page-admin-head">
+  <p class="page-admin-label">管理員</p>
+  <h1 class="page-admin-title">教室管理</h1>
+  <p class="page-admin-desc">集中管理教室資料、平面圖位置與公開資訊，維持空間查詢頁面的一致性。</p>
+</header>
 
-<ul>
-  {% for room in rooms %}
-    <li>
-      {{ room.code }}｜{{ room.name }}
-      <a href="/space/{{ room.id }}">查看詳細資訊</a>
-      <a href="/space/admin/rooms/{{ room.id }}/edit">修改</a>
-      <a href="/space/admin/rooms/{{ room.id }}/position">設定平面圖位置</a>
-      <a href="/space/admin/rooms/{{ room.id }}/delete" style="color: #b42318;">刪除</a>
-    </li>
-  {% else %}
-    <li>目前沒有教室資料。</li>
-  {% endfor %}
-</ul>
+{% if notice %}<div class="ui-alert ui-alert-success" role="status">{{ notice }}</div>{% endif %}
+
+<div class="ui-actions" style="margin-bottom:18px;">
+  <a class="ui-btn ui-btn-primary" href="/space/admin/new">＋ 新增教室</a>
+  <a class="ui-btn" href="/space/">返回公開教室清單</a>
+  <a class="ui-btn" href="/space/map">查看管院平面圖</a>
+</div>
+
+<div class="ui-table-wrap">
+  <table class="ui-table">
+    <thead>
+      <tr>
+        <th>教室</th>
+        <th>類型</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for room in rooms %}
+      <tr>
+        <td><strong>{{ room.code }}</strong>｜{{ room.name }}</td>
+        <td>{{ room.description or '一般教室' }}</td>
+        <td>
+          <div class="admin-table-actions">
+            <a class="ui-btn ui-btn-sm" href="/space/{{ room.id }}">查看詳細資訊</a>
+            <a class="ui-btn ui-btn-sm" href="/space/admin/rooms/{{ room.id }}/edit">修改</a>
+            <a class="ui-btn ui-btn-sm" href="/space/admin/rooms/{{ room.id }}/position">設定平面圖位置</a>
+            <a class="ui-btn ui-btn-sm ui-btn-danger" href="/space/admin/rooms/{{ room.id }}/delete">刪除</a>
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3">目前沒有教室資料。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% endblock %}

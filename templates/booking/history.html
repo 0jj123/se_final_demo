@@ -1,10 +1,68 @@
 {% extends "base.html" %}
 {% block title %}我的借用紀錄｜管院空間與排課系統{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=8">{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=8">
+<style>
+  /* 借用紀錄：把導覽頁籤放進蜜桃色標題框，和「教室預約」頁一致。 */
+  .ag-page.ag-history .booking-hero-with-nav {
+    display: block;
+    padding: 28px 36px;
+  }
+  .ag-page.ag-history .booking-hero-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 16px 0 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+  }
+  .ag-page.ag-history .booking-hero-tabs .ag-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    box-sizing: border-box;
+    padding: 7px 18px;
+    margin: 0;
+    border: 1px solid rgba(24, 58, 55, .25);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .7);
+    color: #183a37 !important;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-decoration: none;
+  }
+  .ag-page.ag-history .booking-hero-tabs .ag-tab:hover {
+    background: #fff;
+  }
+  .ag-page.ag-history .booking-hero-tabs .ag-tab.is-current,
+  .ag-page.ag-history .booking-hero-tabs .ag-tab[aria-current="page"] {
+    background: #183a37;
+    color: #fff !important;
+    border-color: #183a37;
+  }
+  @media (max-width: 590px) {
+    .ag-page.ag-history .booking-hero-with-nav { padding: 24px 22px; }
+    .ag-page.ag-history .booking-hero-tabs { gap: 8px; }
+    .ag-page.ag-history .booking-hero-tabs .ag-tab { padding: 7px 14px; }
+  }
+</style>
+{% endblock %}
 {% block content %}
 <div class="ag-page ag-history">
-  <header class="ag-page-head"><div><span class="ag-kicker">SPACE COLLECTION <span aria-hidden="true">/</span> RECORDS</span><h1>借用紀錄<span class="ag-head-period">.</span></h1></div><div class="ag-head-aside" aria-hidden="true">NCNU<br>MY RESERVATIONS</div></header>
-  <nav class="ag-tabs" aria-label="預約功能導覽"><a class="ag-tab" href="/booking/">教室預約</a><a class="ag-tab is-current" href="/booking/history" aria-current="page">我的借用紀錄</a>{% if user and user.role == 'admin' %}<a class="ag-tab" href="/booking/admin">管理員預約管理</a>{% endif %}</nav>
+  <header class="ag-page-head booking-hero-with-nav">
+    <div>
+      <h1>借用紀錄</h1>
+      <nav class="ag-tabs booking-hero-tabs" aria-label="預約功能導覽">
+        <a class="ag-tab" href="/booking/">教室預約</a>
+        <a class="ag-tab is-current" href="/booking/history" aria-current="page">我的借用紀錄</a>
+        {% if user and user.role == 'admin' %}<a class="ag-tab" href="/booking/admin">管理員預約管理</a>{% endif %}
+      </nav>
+    </div>
+  </header>
   <section class="ag-section ag-history-section">
     <div class="ag-section-title-row"><div><span class="ag-section-overline">01 / YOUR HISTORY</span><h2>申請紀錄</h2></div><a class="ag-text-link" href="/booking/">返回預約首頁 ↗</a></div>
     {% if bookings %}

@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% block title %}管理員預約管理｜管院空間與排課系統{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=8">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=9">{% endblock %}
 {% block content %}
 <div class="ag-page ag-admin">
-  <header class="ag-page-head">
-    <div><span class="ag-kicker">SPACE COLLECTION <span aria-hidden="true">/</span> ADMIN</span><h1>預約管理<span class="ag-head-period">.</span></h1><p>審核申請、追蹤借出與歸還，一切井然有序。</p></div>
-    <div class="ag-head-aside" aria-hidden="true">NCNU<br>ADMINISTRATIVE DESK</div>
+  <header class="page-admin-head">
+    <p class="page-admin-label">管理員</p>
+    <h1 class="page-admin-title">預約管理</h1>
   </header>
   <nav class="ag-tabs" aria-label="預約功能導覽"><a class="ag-tab" href="/booking/">教室預約</a><a class="ag-tab" href="/booking/history">我的借用紀錄</a><a class="ag-tab is-current" href="/booking/admin" aria-current="page">管理員預約管理</a></nav>
   <section class="ag-section ag-admin-section">
-    <div class="ag-section-title-row"><div><span class="ag-section-overline">01 / REVIEW & OPERATIONS</span><h2>預約申請與借用紀錄</h2></div><p>依狀態核准、退件、借出或歸還。</p></div>
+    <div class="ag-section-title-row"><div><h2>預約申請與借用紀錄</h2></div></div>
     {% if bookings %}
     <div class="ag-table-scroll"><table class="ag-data-table ag-admin-table">
       <thead><tr><th>編號</th><th>申請人</th><th>教室</th><th>日期與時間</th><th>審核</th><th>借還</th><th>審核意見</th><th>操作</th></tr></thead>
@@ -55,7 +55,6 @@
       {% endfor %}
       </tbody></table></div>
     {% else %}<div class="ag-empty-records">目前尚無預約申請紀錄。</div>{% endif %}
-    <p class="ag-table-footnote">完成操作後，請確認審核與借還狀態已更新。</p>
   </section>
 </div>
 <script>

@@ -6,7 +6,7 @@
  * .app-*：共用外框；.ui-*：只有加上該 class 的元件才會套用。
  * booking 模組仍由 static/booking/architecture_gallery.css 負責專屬版面。
  */
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;600;700&display=swap');
 
 :root {
   /* 共用色彩與基礎設計變數（保留原本變數名稱） */
@@ -432,3 +432,105 @@ a:hover { color: var(--ui-primary-hover); }
 .ui-alert { border-radius: 12px; }
 .ui-table th { background: #eaf5ef; }
 .ui-card { border-color:#dbe8e1; border-top:14px solid #d6ccf5; }
+
+
+/* ===== 共用頁首：管理端 / 一般使用者 ===== */
+.page-admin-head {
+  margin: 4px 0 26px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--ui-border);
+}
+.page-admin-label {
+  margin: 0 0 10px;
+  color: var(--ui-muted);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+.page-admin-title {
+  margin: 0;
+  font-size: clamp(36px, 5vw, 50px);
+  line-height: 1.18;
+  letter-spacing: .01em;
+  color: #183a37;
+  font-family: 'Noto Serif TC', var(--ui-font);
+}
+.page-admin-desc {
+  margin: 14px 0 0;
+  color: var(--ui-muted);
+  max-width: 760px;
+}
+.page-hero {
+  margin: 6px 0 24px;
+  border-radius: 34px;
+  padding: 30px 38px;
+}
+.page-hero h1 {
+  margin: 0;
+  font-size: clamp(28px, 3vw, 42px);
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: .04em;
+  color: #183a37;
+  font-family: 'Noto Serif TC', var(--ui-font);
+}
+.page-hero p {
+  margin: 14px 0 0;
+  max-width: 760px;
+  color: #4d5e54;
+  font-size: 15px;
+}
+.page-hero--space { background: #cfe8d6; }
+.page-hero--booking { background: #ffd0be; }
+.page-hero--schedule { background: #ddd2fb; }
+.page-hero-actions {
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  margin: 14px 0 0;
+}
+.page-hero-actions a {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:40px;
+  padding:0 16px;
+  border-radius:999px;
+  border:1px solid rgba(24,58,55,.18);
+  color:#183a37;
+  text-decoration:none;
+  font-weight:600;
+  background:rgba(255,255,255,.55);
+}
+.page-hero-actions a:hover { background: rgba(255,255,255,.88); color:#183a37; }
+.page-section-title {
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-bottom:16px;
+}
+.page-section-title h2 {
+  margin:0;
+  font-size: 30px;
+  line-height:1.3;
+  color:#183a37;
+  font-family: 'Noto Serif TC', var(--ui-font);
+}
+.page-section-title p {
+  margin:0;
+  color: var(--ui-muted);
+}
+.admin-table-actions {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.admin-table-actions a { text-decoration:none; }
+@media (max-width: 860px) {
+  .page-hero { padding: 24px 22px; border-radius: 24px; }
+  .page-admin-head { margin-bottom: 20px; }
+  .page-admin-title { font-size: 34px; }
+  .page-hero h1 { font-size: 28px; }
+}

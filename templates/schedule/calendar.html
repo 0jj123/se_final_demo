@@ -21,14 +21,13 @@
 </style>
 {% endblock %}
 {% block content %}
-<div class="ui-page-head">
-	<div>
-		<p class="ui-breadcrumb"><a href="/schedule/">排課</a> ／ 管理員</p>
-		<h1>排課週日曆</h1>
-	</div>
-	<div class="ui-actions">
-		<a class="ui-btn" href="/schedule/conflicts">衝突清單</a>
-	</div>
+<header class="page-admin-head">
+	<p class="page-admin-label">管理員</p>
+	<h1 class="page-admin-title">排課週日曆</h1>
+	<p class="page-admin-desc">集中查看每週排課狀況，並可直接拖曳調整日期與時間。</p>
+</header>
+<div class="ui-actions" style="margin-bottom:16px;">
+	<a class="ui-btn" href="/schedule/conflicts">衝突清單</a>
 </div>
 
 <div class="cal-toolbar ui-form" style="flex-direction: row">

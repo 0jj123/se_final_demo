@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block head %}
 <style>
-  .home-hero { text-align: center; padding: 32px 0 48px; }
-  .home-hero h1 { margin: 0 0 24px; font: 700 clamp(32px, 5vw, 60px)/1.3 'Noto Serif TC', serif; }
+  .home-hero { text-align: center; padding: 32px 0 40px; }
+  .home-hero h1 { margin: 0 0 24px; font: 700 clamp(32px, 5vw, 60px)/1.3 'Noto Serif TC', serif; color:#183a37; }
   .home-search { display: flex; gap: 8px; max-width: 620px; margin: 0 auto; padding: 8px; background: #fff; border: 2px solid #183a37; border-radius: 99px; }
   .home-search:focus-within { box-shadow: 0 0 0 4px #bfe3d0; }
   .home-search input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 0 16px; font: inherit; font-size: 17px; background: transparent; }
@@ -13,7 +13,6 @@
   .home-block h2 { margin: 0; font: 700 28px 'Noto Serif TC', serif; }
   .home-block p { margin: 0; }
   .home-block strong { margin-top: auto; }
-  .home-admin { margin-top: 40px; }
 </style>
 {% endblock %}
 {% block content %}
@@ -35,16 +34,4 @@
     <h2>志願排課</h2><p>老師登記希望的上課時段與教室，管理員檢視週日曆與時間衝突。</p><strong>進入志願排課</strong>
   </a>
 </div>
-{% if user and user.role == "admin" %}
-<div class="home-admin">
-  <h2>管理員捷徑</h2>
-  <div class="ui-actions">
-    <a class="ui-btn" href="/admin/users">帳號審核</a>
-    <a class="ui-btn" href="/space/admin/rooms">教室管理</a>
-    <a class="ui-btn" href="/booking/admin">預約審核</a>
-    <a class="ui-btn" href="/schedule/calendar">排課週日曆</a>
-    <a class="ui-btn" href="/schedule/conflicts">排課衝突</a>
-  </div>
-</div>
-{% endif %}
 {% endblock %}
