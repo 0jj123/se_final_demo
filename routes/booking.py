@@ -1,7 +1,7 @@
 
 # 模組二：空間／物品預約借用
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import RedirectResponse
@@ -112,6 +112,51 @@ async def index(
             "bookings": bookings
         }
     )
+
+
+# =====================================
+# 查詢指定日期、時段的物品剩餘數量（不更動資料庫）
+# 與 /create 的扣量條件一致：待審核＋已核准、同日、時間重疊。
+# =====================================
+
+@router.get("/availability")
+async def booking_item_availability(
+    booking_date: date,
+    start_time: time,
+    end_time: time,
+    conn=Depends(getDB),
+):
+    if booking_date < date.today():
+        raise HTTPException(status_code=400, detail="不能查詢過去的預約日期")
+    if start_time >= end_time:
+        raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間")
+
+    async with conn.cursor() as cur:
+        await cur.execute("""
+            SELECT
+                i.id,
+                i.name,
+                i.total_quantity,
+                GREATEST(i.total_quantity - COALESCE(res.reserved, 0), 0) AS available
+            FROM items AS i
+            LEFT JOIN (
+                SELECT bi.item_id, SUM(bi.quantity) AS reserved
+                FROM booking_items AS bi
+                JOIN bookings AS b ON b.id = bi.booking_id
+                WHERE b.booking_date = %s
+                  AND b.start_time < %s
+                  AND b.end_time > %s
+                  AND b.status IN ('pending', 'approved')
+                GROUP BY bi.item_id
+            ) AS res ON res.item_id = i.id
+            ORDER BY i.id
+        """, (booking_date, end_time, start_time))
+        rows = await cur.fetchall()
+
+    return {"items": [
+        {"id": row["id"], "available": int(row["available"])}
+        for row in rows
+    ]}
 
 
 # =====================================
