@@ -616,3 +616,58 @@ transition:none!important;scroll-behavior:auto!important;
   .ag-page .ag-equipment-row { gap: 10px; }
   .ag-page .ag-item-availability { font-size: 12px; }
 }
+
+/* ===== 清新校園版覆蓋（刪掉本區塊即可還原） ===== */
+.ag-page { --ag-paper:#fdfdfb; --ag-ink:#183a37; --ag-mid:#55706b; --ag-green:#183a37; --ag-line:#dbe8e1; --ag-light:#eaf5ef; --ag-muted:#6d857f; }
+.ag-page .ag-btn { border-radius:99px; }
+.ag-page .ag-btn-dark { background:#183a37; border-color:#183a37; }
+.ag-page .ag-btn-dark:hover { background:#0d2624; }
+.ag-page input, .ag-page select, .ag-page textarea { border-radius:12px; }
+.ag-page .ag-day { border-radius:16px; overflow:hidden; }
+.ag-page .ag-day-head { background:#eaf5ef; }
+.ag-page { background:transparent; }
+.ag-page .ag-kicker, .ag-page .ag-overline, .ag-page .ag-section-overline, .ag-page .ag-head-aside { display:none; }
+.ag-page .ag-page-head { border:0; background:#ffc9b5; border-radius:32px 32px 32px 8px; padding:28px 36px; margin-bottom:20px; }
+.ag-page .ag-page-head h1 { margin:0; }
+.ag-page .ag-tabs { border:0; gap:10px; overflow:visible; flex-wrap:wrap; }
+.ag-page .ag-tabs a { padding:8px 20px; border:1px solid #183a37; border-radius:99px; }
+.ag-page .ag-tabs a:first-child { background:#183a37; color:#fff; }
+.ag-page .ag-tabs a::after { display:none; }
+.ag-page .ag-search-column { background:#fff; border:1px solid #dbe8e1; border-radius:28px; padding:28px; }
+.ag-page .ag-photo-stage { background:#bfe3d0; border-radius:32px 32px 32px 8px; overflow:hidden; }
+.ag-page .ag-tabs a:first-child, .ag-page .ag-tabs a[href="/booking/"] { color:#fff !important; }
+.ag-page input, .ag-page select { border-radius:99px !important; }
+.ag-page textarea { border-radius:16px !important; }
+.ag-page .ag-photo-stage, .ag-page .ag-photo-stage > div { background-color:#bfe3d0; }
+.ag-page .ag-slot { border:0; border-radius:12px; }
+.ag-page .ag-slot-approved { background:#ffc9b5; }
+.ag-page .ag-slot-pending { background:#fff0b8; }
+.ag-page .ag-slot-approved span, .ag-page .ag-slot-pending span { display:block; color:#183a37; font-size:15px; font-weight:700; }
+.ag-page .bk-steps { display:flex; flex-wrap:wrap; gap:10px; list-style:none; padding:0; }
+.ag-page .bk-steps li { padding:8px 18px; border:1px solid #183a37; border-radius:99px; }
+.ag-page .bk-steps li.done { background:#183a37; color:#fff; }
+.ag-page .bk-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:16px; background:#fff; border:1px solid #dbe8e1; border-radius:20px; padding:20px 24px; margin:20px 0; }
+.ag-page .bk-summary[hidden], .ag-page .bk-pick[hidden], .ag-page .booking-form-alert[hidden] { display:none; }
+.ag-page .bk-summary small { display:block; font-size:12px; color:#6d857f; }
+.ag-page .bk-summary strong { font-size:15px; }
+.ag-page .booking-form-alert { display:flex; align-items:center; gap:14px; border:0; border-radius:20px; background:#fff1ec; color:#8a3320; padding:16px 22px; margin:20px 0 0; }
+.ag-page .booking-form-alert p { margin:0; color:#8a3320; }
+.ag-page .booking-form-alert-icon { flex:none; background:#c4553b; color:#fff; }
+.ag-page .ag-day-body { display:flex; flex-direction:column; gap:8px; }
+.ag-page .bk-pick { order:9; align-self:center; margin-top:auto; border:0; background:transparent; color:#183a37; font-weight:700; font-size:13px; padding:6px 18px; border-radius:99px; cursor:pointer; }
+.ag-page .bk-pick:hover, .ag-page .bk-pick:focus-visible { background:#183a37; color:#fff; }
+
+/* 頁籤狀態修正：只醒目顯示目前頁面，不固定標示第一項。 */
+.ag-page .ag-tabs a.ag-tab {
+  background: transparent;
+  color: #55706b !important;
+}
+.ag-page .ag-tabs a.ag-tab.is-current {
+  background: #183a37;
+  border-color: #183a37;
+  color: #ffffff !important;
+}
+.ag-page .ag-tabs a.ag-tab:not(.is-current):hover {
+  background: #eaf5ef;
+  color: #183a37 !important;
+}

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}空間與設備預約｜管院空間與排課系統{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/booking/architecture_gallery.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=6">{% endblock %}
 {% block content %}
 <div class="ag-page ag-booking">
   <header class="ag-page-head">
@@ -74,7 +74,7 @@
   <section class="ag-section ag-week" aria-labelledby="ag-week-heading">
     <div class="ag-section-title-row">
       <div><span class="ag-section-overline">02 / AVAILABILITY</span><h2 id="ag-week-heading">本週借用狀況</h2></div>
-      <p>顯示待審核與已核准的預約，不包含退件紀錄。</p>
+      <p>橘色為已預約、黃色為待審核，不包含退件紀錄。</p>
     </div>
     <div class="ag-week-scroll">
       <div class="ag-week-grid">
@@ -82,13 +82,14 @@
         <div class="ag-day">
           <div class="ag-day-head"><span>{{ day.weekday }}</span><strong>{{ day.date }}</strong></div>
           <div class="ag-day-body">
+            {% if user %}<button type="button" class="bk-pick" data-date="{{ day.date }}">＋ 預約</button>{% endif %}
             {% set ns = namespace(found=false) %}
             {% for booking in bookings %}
               {% if booking.booking_date.isoformat() == day.date %}
                 {% set ns.found = true %}
                 <div class="ag-slot ag-slot-{{ booking.status }}">
                   <strong>{{ booking.start_time.strftime('%H:%M') }}–{{ booking.end_time.strftime('%H:%M') }}</strong>
-                  <span>{% if booking.status == 'pending' %}待審核{% elif booking.status == 'approved' %}已核准{% endif %}</span>
+                  <span>{% if booking.status == 'pending' %}待審核{% elif booking.status == 'approved' %}已預約{% endif %}</span>
                 </div>
               {% endif %}
             {% endfor %}
@@ -109,6 +110,7 @@
     <form id="booking-create-form" class="ag-reserve-form" action="/booking/create" method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="room_id" value="{{ selected_room.id }}">
+      <ol class="bk-steps"><li class="done">1 選教室</li><li>2 選時段與物品</li><li>3 確認送出</li></ol>
       <div class="ag-reserve-columns">
         <div class="ag-reserve-block">
           <span class="ag-overline">DATE & TIME</span>
@@ -140,6 +142,7 @@
         <span class="booking-form-alert-icon" aria-hidden="true">!</span>
         <div><strong>預約未送出</strong><p id="booking-form-alert-text"></p></div>
       </div>
+      <div class="bk-summary" id="bkSummary" aria-live="polite"></div>
       <div class="ag-form-footer"><span>申請送出後，需等待管理員審核。</span><button id="booking-submit-button" class="ag-btn ag-btn-dark ag-btn-wide" type="submit">送出預約申請 <span aria-hidden="true">↗</span></button></div>
     </form>
     {% else %}
@@ -648,6 +651,35 @@
         input.addEventListener('input', scheduleAvailability);
     });
     scheduleAvailability();
+})();
+</script>
+<script>
+(() => {
+  const form = document.getElementById('booking-create-form');
+  if (!form) return;
+  const val = id => document.getElementById(id).value;
+  const update = () => {
+    const items = [...form.querySelectorAll('input[name="item_ids"]:checked')].map(c => c.closest('label').querySelector('span').firstChild.textContent.trim());
+    const ready = val('booking_date') && val('start_time') && val('end_time');
+    const box = document.getElementById('bkSummary');
+    box.hidden = !ready;
+    box.replaceChildren(...[['教室', val('booking_room')], ['日期', val('booking_date')], ['時間', `${val('start_time')}–${val('end_time')}`], ['借用物品', items.join('、') || '無']].map(([label, text]) => {
+      const cell = document.createElement('div'), small = document.createElement('small'), strong = document.createElement('strong');
+      small.textContent = label; strong.textContent = text; cell.append(small, strong); return cell;
+    }));
+    form.querySelectorAll('.bk-steps li').forEach((li, n) => li.classList.toggle('done', n === 0 || Boolean(ready)));
+  };
+  form.addEventListener('input', update);
+  const today = new Date().toLocaleDateString('sv-SE');
+  document.querySelectorAll('.bk-pick').forEach(b => { b.hidden = b.dataset.date < today; });
+  document.querySelectorAll('.bk-pick').forEach(b => b.addEventListener('click', () => {
+    const d = document.getElementById('booking_date');
+    d.value = b.dataset.date;
+    d.dispatchEvent(new Event('input', { bubbles: true }));
+    d.dispatchEvent(new Event('change', { bubbles: true }));
+    form.scrollIntoView({ behavior: 'smooth' });
+  }));
+  update();
 })();
 </script>
 {% endblock %}

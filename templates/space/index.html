@@ -4,45 +4,22 @@
 
 {% block head %}
 <style>
-  .search-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 24px;
-  }
-
-  .search-form input {
-    padding: 10px;
-    flex: 1;
-    min-width: 150px;
-  }
-
-  .search-form button {
-    padding: 10px 20px;
-    cursor: pointer;
-  }
-
-  .room-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 16px;
-  }
-
-  .room-card {
-    background: white;
-    padding: 20px;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-  }
-
-  .room-card h3 {
-    margin-top: 0;
-  }
-
-  .room-card p {
-    overflow-wrap: anywhere;
-  }
+  .search-form { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:24px; }
+  .search-form input { flex:1; min-width:150px; padding:12px 20px; border:2px solid #183a37; border-radius:99px; font:inherit; }
+  .search-form button { padding:12px 26px; border:0; border-radius:99px; background:#183a37; color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+  .room-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:20px; }
+  .room-card { background:#fff; border:1px solid #dbe8e1; border-top:14px solid #bfe3d0; border-radius:24px; padding:20px 24px; overflow-wrap:anywhere; }
+  .room-card:hover { box-shadow:0 12px 28px #183a371f; }
+  .room-card h3 { margin:0 0 12px; font:700 21px 'Noto Serif TC',serif; }
+  .room-card p { margin:6px 0; }
 </style>
+<style>
+  .room-card { border-top:0; padding-top:0; overflow:hidden; }
+  .room-card h3 { margin:0 -24px 16px; padding:36px 24px; background:#bfe3d0; }
+  .room-card:nth-child(3n+2) h3 { background:#ffc9b5; }
+  .room-card:nth-child(3n) h3 { background:#d6ccf5; }
+</style>
+
 {% endblock %}
 
 {% block content %}
@@ -67,9 +44,10 @@
 
 <p>共找到 {{ rooms | length }} 間教室</p>
 
+<div id="floorPills" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px"></div>
 <div class="room-list">
   {% for room in rooms %}
-  <article class="room-card">
+  <article class="room-card" data-floor="{{ room.floor if room.floor is not none else '' }}">
     <h3>
   <a href="/space/{{ room.id }}">
     {{ room.code }}｜{{ room.name }}
@@ -95,4 +73,20 @@
   <p>目前沒有符合條件的教室資料。</p>
   {% endfor %}
 </div>
+<script>
+(() => {
+  const cards = [...document.querySelectorAll('.room-card')], box = document.getElementById('floorPills');
+  const floors = [...new Set(cards.map(c => c.dataset.floor).filter(Boolean))].sort((a, b) => a - b);
+  ['', ...floors].forEach(f => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'ui-btn' + (f ? '' : ' ui-btn-primary');
+    b.textContent = !f ? '全部樓層' : f < 0 ? `B${-f}` : `${f}F`;
+    b.onclick = () => {
+      cards.forEach(c => c.hidden = Boolean(f) && c.dataset.floor !== f);
+      [...box.children].forEach(x => x.classList.toggle('ui-btn-primary', x === b));
+    };
+    box.append(b);
+  });
+})();
+</script>
 {% endblock %}
