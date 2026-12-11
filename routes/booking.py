@@ -1,7 +1,7 @@
 
 # 模組二：空間／物品預約借用
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import RedirectResponse
@@ -30,6 +30,14 @@ async def index(
     week_date: date | None = None,
     conn=Depends(getDB)
 ):
+
+    # 預約模組一律需要登入：訪客直接前往登入頁，成功後回到預約頁。
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse(
+            url="/login?next=%2Fbooking%2F",
+            status_code=303,
+        )
 
     # 取得所有教室與可借用物品
     async with conn.cursor() as cur:
@@ -102,7 +110,7 @@ async def index(
         request,
         "booking/index.html",
         {
-            "user": get_current_user(request),
+            "user": user,
             "csrf_token": csrf_token(request),
             "rooms": rooms,
             "items": items,
@@ -112,6 +120,55 @@ async def index(
             "bookings": bookings
         }
     )
+
+
+# =====================================
+# 查詢指定日期、時段的物品剩餘數量（不更動資料庫）
+# 與 /create 的扣量條件一致：待審核＋已核准、同日、時間重疊。
+# =====================================
+
+@router.get("/availability")
+async def booking_item_availability(
+    request: Request,
+    booking_date: date,
+    start_time: time,
+    end_time: time,
+    conn=Depends(getDB),
+):
+    # 防止訪客直接透過 API 讀取設備剩餘數量。
+    require_login(request)
+
+    if booking_date < date.today():
+        raise HTTPException(status_code=400, detail="不能查詢過去的預約日期")
+    if start_time >= end_time:
+        raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間")
+
+    async with conn.cursor() as cur:
+        await cur.execute("""
+            SELECT
+                i.id,
+                i.name,
+                i.total_quantity,
+                GREATEST(i.total_quantity - COALESCE(res.reserved, 0), 0) AS available
+            FROM items AS i
+            LEFT JOIN (
+                SELECT bi.item_id, SUM(bi.quantity) AS reserved
+                FROM booking_items AS bi
+                JOIN bookings AS b ON b.id = bi.booking_id
+                WHERE b.booking_date = %s
+                  AND b.start_time < %s
+                  AND b.end_time > %s
+                  AND b.status IN ('pending', 'approved')
+                GROUP BY bi.item_id
+            ) AS res ON res.item_id = i.id
+            ORDER BY i.id
+        """, (booking_date, end_time, start_time))
+        rows = await cur.fetchall()
+
+    return {"items": [
+        {"id": row["id"], "available": int(row["available"])}
+        for row in rows
+    ]}
 
 
 # =====================================
@@ -341,6 +398,13 @@ async def admin_bookings(
     request: Request,
     conn=Depends(getDB)
 ):
+
+    # 未登入先到登入頁；登入後仍須符合管理員權限。
+    if not get_current_user(request):
+        return RedirectResponse(
+            url="/login?next=%2Fbooking%2Fadmin",
+            status_code=303,
+        )
 
     # 只有管理員可以查看
     user = require_login(
@@ -642,8 +706,14 @@ async def booking_history(
     conn=Depends(getDB)
 ):
 
-    # 必須登入才能查看自己的紀錄
-    user = require_login(request)
+    # 未登入時導向登入頁；登入成功後回到借用紀錄。
+    # 保留原本的權限保護，沒有登入的人不會查到任何紀錄。
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse(
+            url="/login?next=%2Fbooking%2Fhistory",
+            status_code=303,
+        )
 
     # 只查詢目前登入者的預約
     async with conn.cursor() as cur:

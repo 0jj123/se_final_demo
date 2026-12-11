@@ -9,7 +9,7 @@
 	</div>
 </div>
 
-<div class="ui-card" style="max-width: 520px">
+<div class="ui-card" style="max-width: 760px">
 	{{ ui.error_box(error) }}
 	<form class="ui-form" method="post"
 	      action="{% if slot %}/schedule/slots/{{ slot.id }}/edit{% else %}/schedule/courses/{{ course.id }}/slots/new{% endif %}">
@@ -18,6 +18,11 @@
 		<label>日期
 			<input type="date" name="schedule_date" required value="{{ values.schedule_date or '' }}">
 		</label>
+
+		<div>
+			<p>點選時段會自動帶入下面的時間（也可以手動輸入）</p>
+			<div id="picker" style="display:grid;grid-template-columns:60px repeat(5,1fr);gap:6px;text-align:center"></div>
+		</div>
 
 		<div class="ui-grid-2">
 			<label>開始時間
@@ -43,4 +48,33 @@
 		</div>
 	</form>
 </div>
+<script>
+(() => {
+  const el = n => document.querySelector(`[name="${n}"]`), box = document.getElementById('picker');
+  const date = el('schedule_date'), start = el('start_time'), end = el('end_time');
+  const times = [['08:00','10:00'],['10:00','12:00'],['13:00','15:00'],['15:00','17:00'],['18:00','20:00']];
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const cell = (tag, text) => { const c = document.createElement(tag); c.textContent = text; box.append(c); return c; };
+  const draw = () => {
+    const mon = date.value ? new Date(date.value + 'T00:00') : new Date();
+    mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7);
+    const days = [0,1,2,3,4].map(n => { const d = new Date(mon); d.setDate(d.getDate() + n); return d; });
+    box.replaceChildren();
+    cell('span', '');
+    days.forEach((d, n) => cell('strong', `週${'一二三四五'[n]} ${d.getMonth()+1}/${d.getDate()}`));
+    times.forEach(([a, b]) => {
+      cell('span', a);
+      days.forEach(d => {
+        const on = date.value === iso(d) && start.value.startsWith(a) && end.value.startsWith(b);
+        const c = cell('button', on ? '已選' : '選');
+        c.type = 'button';
+        c.style.cssText = `border:0;border-radius:12px;padding:12px 4px;cursor:pointer;background:${on ? '#d6ccf5' : '#eaf5ef'}`;
+        c.onclick = () => { date.value = iso(d); start.value = a; end.value = b; draw(); };
+      });
+    });
+  };
+  [date, start, end].forEach(x => x.addEventListener('change', draw));
+  draw();
+})();
+</script>
 {% endblock %}

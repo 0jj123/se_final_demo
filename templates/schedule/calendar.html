@@ -11,17 +11,23 @@
 	.fc .fc-button-primary { background: #1e2230; border-color: #1e2230; }
 	.fc .fc-button-primary:not(:disabled).fc-button-active, .fc .fc-button-primary:not(:disabled):active { background: #b2410a; border-color: #b2410a; }
 	.fc-event { cursor: grab; }
+	#calendar { border-color:#dbe8e1; border-radius:24px; }
+	.fc .fc-button-primary { background:#183a37; border-color:#183a37; }
+	.fc .fc-button-primary:not(:disabled).fc-button-active, .fc .fc-button-primary:not(:disabled):active { background:#55706b; border-color:#55706b; }
+	.fc-event { border-radius:8px; }
+	.cal-layout { display:grid; grid-template-columns:minmax(0,1fr) 260px; gap:20px; align-items:start; }
+	.cal-side { background:#ffc9b5; border-radius:24px; padding:20px; }
+	@media (max-width:900px) { .cal-layout { grid-template-columns:1fr; } }
 </style>
 {% endblock %}
 {% block content %}
-<div class="ui-page-head">
-	<div>
-		<p class="ui-breadcrumb"><a href="/schedule/">排課</a> ／ 管理員</p>
-		<h1>排課週日曆</h1>
-	</div>
-	<div class="ui-actions">
-		<a class="ui-btn" href="/schedule/conflicts">衝突清單</a>
-	</div>
+<header class="page-admin-head">
+	<p class="page-admin-label">管理員</p>
+	<h1 class="page-admin-title">排課週日曆</h1>
+	<p class="page-admin-desc">集中查看每週排課狀況，並可直接拖曳調整日期與時間。</p>
+</header>
+<div class="ui-actions" style="margin-bottom:16px;">
+	<a class="ui-btn" href="/schedule/conflicts">衝突清單</a>
 </div>
 
 <div class="cal-toolbar ui-form" style="flex-direction: row">
@@ -38,13 +44,23 @@
 		</select>
 	</label>
 	<span class="cal-legend">
-		<span style="background:#3b4a6b"></span>正常
-		<span style="background:#d92d20"></span>有衝突
+		<span style="background:#2f6b57"></span>正常
+		<span style="background:#b8472f"></span>有衝突
 	</span>
 </div>
 <p class="ui-muted">拖拉課程可以改日期與時間，拉長或縮短下緣可以改結束時間；點課程可以進入課程頁。</p>
 
-<div id="calendar"></div>
+<div class="cal-layout">
+	<div id="calendar"></div>
+	<aside class="cal-side">
+		<h2>時間衝突 {{ pairs | length }}</h2>
+		{% for p in pairs[:5] %}
+		<p><strong>{{ p.schedule_date }} {{ p.a_start.strftime("%H:%M") }}</strong><br>{{ p.a_course }}（{{ p.a_room }}）<br>{{ p.b_course }}（{{ p.b_room }}）<br>
+		<a href="/schedule/calendar?date={{ p.schedule_date }}">在日曆查看</a></p>
+		{% else %}<p>目前沒有衝突。</p>{% endfor %}
+		<a class="ui-btn" href="/schedule/conflicts">全部衝突清單</a>
+	</aside>
+</div>
 {% endblock %}
 
 {% block scripts %}

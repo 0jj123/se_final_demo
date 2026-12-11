@@ -1,16 +1,14 @@
 {% extends "base.html" %}
 {% block title %}排課衝突清單{% endblock %}
 {% block content %}
-<div class="ui-page-head">
-	<div>
-		<p class="ui-breadcrumb"><a href="/schedule/">排課</a> ／ 管理員</p>
-		<h1>時間衝突的課程（{{ pairs | length }} 組）</h1>
-	</div>
-	<div class="ui-actions">
-		<a class="ui-btn" href="/schedule/calendar">週日曆</a>
-	</div>
+<header class="page-admin-head">
+	<p class="page-admin-label">管理員</p>
+	<h1 class="page-admin-title">排課衝突</h1>
+	<p class="page-admin-desc">檢查同一天時間重疊，且同教室或同老師的課程時段。</p>
+</header>
+<div class="ui-actions" style="margin-bottom:16px;">
+	<a class="ui-btn" href="/schedule/calendar">週日曆</a>
 </div>
-<p class="ui-muted" style="margin-top: 0">同一天、時間重疊，而且「同教室」或「同老師」的時段。點課程名稱可以修改，或到週日曆拖拉調整。</p>
 
 {% if pairs %}
 <div class="ui-table-wrap">

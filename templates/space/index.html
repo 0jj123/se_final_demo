@@ -4,54 +4,34 @@
 
 {% block head %}
 <style>
-  .search-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 24px;
-  }
-
-  .search-form input {
-    padding: 10px;
-    flex: 1;
-    min-width: 150px;
-  }
-
-  .search-form button {
-    padding: 10px 20px;
-    cursor: pointer;
-  }
-
-  .room-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 16px;
-  }
-
-  .room-card {
-    background: white;
-    padding: 20px;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-  }
-
-  .room-card h3 {
-    margin-top: 0;
-  }
-
-  .room-card p {
-    overflow-wrap: anywhere;
-  }
+  .search-form { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:24px; }
+  .search-form input { flex:1; min-width:150px; padding:12px 20px; border:2px solid #183a37; border-radius:99px; font:inherit; }
+  .search-form button { padding:12px 26px; border:0; border-radius:99px; background:#183a37; color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+  .room-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:20px; }
+  .room-card { background:#fff; border:1px solid #dbe8e1; border-radius:24px; padding:0 24px 20px; overflow:hidden; overflow-wrap:anywhere; }
+  .room-card:hover { box-shadow:0 12px 28px #183a371f; }
+  .room-card h3 { margin:0 -24px 16px; padding:30px 24px; font:700 21px 'Noto Serif TC',serif; background:#d6ebdf; }
+  /* 以 8 張卡片為一組：第 1、3 列相同，第 2、4 列相同（桌面版每列 4 張） */
+  .room-card:nth-child(8n+1) h3 { background:#d6ebdf; } /* 薄荷綠 */
+  .room-card:nth-child(8n+2) h3 { background:#f9ddd1; } /* 杏桃粉 */
+  .room-card:nth-child(8n+3) h3 { background:#e5ddf7; } /* 薰衣草紫 */
+  .room-card:nth-child(8n+4) h3 { background:#dcebf7; } /* 霧藍 */
+  .room-card:nth-child(8n+5) h3 { background:#f8eccd; } /* 奶油黃 */
+  .room-card:nth-child(8n+6) h3 { background:#f4dfeb; } /* 淡玫瑰 */
+  .room-card:nth-child(8n+7) h3 { background:#d6ebdf; } /* 薄荷綠 */
+  .room-card:nth-child(8n) h3   { background:#f9ddd1; } /* 杏桃粉 */
+  .room-card p { margin:6px 0; }
 </style>
 {% endblock %}
 
 {% block content %}
-<h2>管院空間查詢</h2>
-<p><a href="/space/map">查看管院平面圖與教室位置</a></p>
-{% if user and user.role == "admin" %}
-  <p><a href="/space/admin/rooms">進入教室管理</a></p>
-{% endif %}
-<p>不須登入，即可查詢教室資訊。</p>
+<section class="page-hero page-hero--space">
+  <h1>空間查詢</h1>
+  <div class="page-hero-actions">
+    <a href="/space/map">查看管院平面圖</a>
+    {% if user and user.role == "admin" %}<a href="/space/admin/rooms">進入教室管理</a>{% endif %}
+  </div>
+</section>
 
 <form action="/space/" method="get" class="search-form">
   <input
@@ -65,34 +45,35 @@
   <a href="/space/">顯示全部</a>
 </form>
 
-<p>共找到 {{ rooms | length }} 間教室</p>
+<p class="ui-muted">共找到 {{ rooms | length }} 間教室</p>
 
+<div id="floorPills" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px"></div>
 <div class="room-list">
   {% for room in rooms %}
-  <article class="room-card">
-    <h3>
-  <a href="/space/{{ room.id }}">
-    {{ room.code }}｜{{ room.name }}
-  </a>
-</h3>
-    <p>
-      樓層：
-      {{ room.floor if room.floor is not none else "未提供" }}
-    </p>
-
-    <p>
-      容量：
-      {% if room.capacity is not none %}
-        {{ room.capacity }} 人
-      {% else %}
-        未提供
-      {% endif %}
-    </p>
-
+  <article class="room-card" data-floor="{{ room.floor if room.floor is not none else '' }}">
+    <h3><a href="/space/{{ room.id }}">{{ room.code }}｜{{ room.name }}</a></h3>
+    <p>樓層：{{ room.floor if room.floor is not none else "未提供" }}</p>
+    <p>容量：{% if room.capacity is not none %}{{ room.capacity }} 人{% else %}未提供{% endif %}</p>
     <p>{{ room.description or "暫無說明" }}</p>
   </article>
   {% else %}
   <p>目前沒有符合條件的教室資料。</p>
   {% endfor %}
 </div>
+<script>
+(() => {
+  const cards = [...document.querySelectorAll('.room-card')], box = document.getElementById('floorPills');
+  const floors = [...new Set(cards.map(c => c.dataset.floor).filter(Boolean))].sort((a, b) => a - b);
+  ['', ...floors].forEach(f => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'ui-btn' + (f ? '' : ' ui-btn-primary');
+    b.textContent = !f ? '全部樓層' : f < 0 ? `B${-f}` : `${f}F`;
+    b.onclick = () => {
+      cards.forEach(c => c.hidden = Boolean(f) && c.dataset.floor !== f);
+      [...box.children].forEach(x => x.classList.toggle('ui-btn-primary', x === b));
+    };
+    box.append(b);
+  });
+})();
+</script>
 {% endblock %}

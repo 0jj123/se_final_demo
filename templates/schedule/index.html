@@ -3,34 +3,37 @@
 {% block title %}志願排課{% endblock %}
 {% block content %}
 {% if denied_message %}
-{# 沒登入或不是老師／管理員：照常顯示頁面，按下操作才跳出提示 #}
-<div class="ui-page-head">
-	<div>
-		<p class="ui-breadcrumb">排課</p>
-		<h1>志願排課</h1>
+<section class="page-hero page-hero--schedule">
+	<h1>志願排課</h1>
+	<div class="page-hero-actions">
+		<a href="/schedule/courses/new" data-denied>＋ 新增課程</a>
 	</div>
-	<div class="ui-actions">
-		<a class="ui-btn ui-btn-primary" href="/schedule/courses/new" data-denied>＋ 新增課程</a>
-	</div>
-</div>
+</section>
 <div class="ui-card">
-	<p style="margin-top: 0">老師可以登記希望的上課日期、時段與教室；管理員可以管理所有課程、指派老師、檢視週日曆與時間衝突。</p>
-	<p class="ui-muted" style="margin-bottom: 0">登入老師或管理員帳號後，這裡會列出你的課程。</p>
+	<p style="margin-top: 0">登入老師或管理員帳號後，這裡會列出你的課程。</p>
 </div>
 {% else %}
-<div class="ui-page-head">
-	<div>
-		<p class="ui-breadcrumb">排課 ／ 課程管理</p>
-		<h1>{% if user.role == "admin" %}所有課程{% else %}我的課程{% endif %}</h1>
-	</div>
-	<div class="ui-actions">
-		<a class="ui-btn ui-btn-primary" href="/schedule/courses/new">＋ 新增課程</a>
-		{% if user.role == "admin" %}
-		<a class="ui-btn" href="/schedule/calendar">週日曆</a>
-		<a class="ui-btn" href="/schedule/conflicts">衝突清單（{{ conflict_count }}）</a>
-		{% endif %}
-	</div>
+{% if user.role == "admin" %}
+{# 管理員使用與「教室管理」一致的簡潔白底標題區 #}
+<header class="page-admin-head">
+	<p class="page-admin-label">管理員</p>
+	<h1 class="page-admin-title">課程管理</h1>
+	<p class="page-admin-desc">集中管理課程、授課老師與排課時段，並檢視週日曆及時間衝突。</p>
+</header>
+<div class="ui-actions" style="margin-bottom:18px;">
+	<a class="ui-btn ui-btn-primary" href="/schedule/courses/new">＋ 新增課程</a>
+	<a class="ui-btn" href="/schedule/calendar">週日曆</a>
+	<a class="ui-btn" href="/schedule/conflicts">衝突清單（{{ conflict_count }}）</a>
 </div>
+{% else %}
+{# 老師端保留原本的淡紫色標題，與其他一般使用者頁面一致 #}
+<section class="page-hero page-hero--schedule">
+	<h1>我的課程</h1>
+	<div class="page-hero-actions">
+		<a href="/schedule/courses/new">＋ 新增課程</a>
+	</div>
+</section>
+{% endif %}
 
 <div class="ui-stats">
 	<div class="ui-stat"><p class="ui-stat-label">課程數</p><p class="ui-stat-value">{{ courses | length }}</p></div>
