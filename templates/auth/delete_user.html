@@ -1,19 +1,32 @@
 {% extends "base.html" %}
-{% block title %}確認刪除帳號{% endblock %}
+{% block title %}刪除帳號{% endblock %}
 {% block content %}
-<section class="ui-card" style="max-width: 560px">
-  <h2>確認刪除帳號</h2>
+<section class="ui-card" style="max-width:560px;margin:20px auto;padding:28px;">
+  <h2 style="margin:0 0 16px;">刪除帳號</h2>
   <p>準備刪除：<strong>{{ account.username }}</strong></p>
-  <div class="ui-alert ui-alert-warning">這會永久移除此帳號，無法從網頁復原。若帳號已有使用紀錄，系統會阻止刪除。</div>
-  <form class="ui-form" action="/admin/users/{{ account.id }}/delete" method="post">
+  <div class="ui-alert ui-alert-warning" role="note">
+    這會永久移除此帳號，無法從網頁復原。若帳號已有使用紀錄，系統會阻止刪除。
+  </div>
+  {% if error %}<div class="ui-alert ui-alert-error" role="alert">{{ error }}</div>{% endif %}
+  <form class="ui-form" action="/admin/users/{{ account.id }}/delete" method="post" id="account-delete-form">
     <input type="hidden" name="token" value="{{ csrf_token }}">
-    <label>請重新輸入要刪除的帳號名稱
-      <input name="confirm_username" maxlength="50" autocomplete="off" required>
+    <label for="delete-reason">刪除原因／處理意見 <span style="color:#a63f35">*</span>
+      <textarea id="delete-reason" name="delete_reason" rows="4" minlength="5" maxlength="300" required
+        placeholder="例如：重複申請帳號、資料填寫錯誤、使用者提出刪除要求">{{ delete_reason or '' }}</textarea>
     </label>
+    <p class="ui-muted" style="font-size:13px;margin:-6px 0 4px;">請填寫至少 5 個字。送出後仍會再確認一次。</p>
     <div class="ui-actions">
       <button type="submit" class="ui-btn ui-btn-solid-danger">確認永久刪除</button>
       <a class="ui-btn" href="/admin/users">取消，返回帳號審核</a>
     </div>
   </form>
 </section>
+<script>
+document.getElementById('account-delete-form').addEventListener('submit', event => {
+  const username = {{ account.username | tojson }};
+  if (!window.confirm(`確定永久刪除「${username}」嗎？這個操作無法復原。`)) {
+    event.preventDefault();
+  }
+});
+</script>
 {% endblock %}

@@ -4,7 +4,6 @@
 <header class="page-admin-head">
   <p class="page-admin-label">管理員</p>
   <h1 class="page-admin-title">帳號審核</h1>
-  <p class="page-admin-desc">核對申請者及申請身分後，再核准帳號。待審核帳號目前無法登入。</p>
 </header>
 {% if notice %}<div class="ui-alert ui-alert-success" role="status">{{ notice }}</div>{% endif %}
 <div class="ui-table-wrap">
@@ -22,13 +21,13 @@
         <td>
           <div class="ui-actions">
           {% if account.status == 'pending' and account.role in ['user', 'teacher'] %}
-          <form action="/admin/users/{{ account.id }}/approve" method="post">
+          <form class="js-account-approve" data-account-name="{{ account.username }}" action="/admin/users/{{ account.id }}/approve" method="post">
             <input type="hidden" name="token" value="{{ csrf_token }}">
             <button type="submit" class="ui-btn ui-btn-sm ui-btn-primary">核准帳號</button>
           </form>
           {% endif %}
           {% if account.role != 'admin' and account.id != user.id %}
-            <a class="ui-btn ui-btn-sm ui-btn-danger" href="/admin/users/{{ account.id }}/delete">刪除帳號</a>
+            <button type="button" class="ui-btn ui-btn-sm ui-btn-danger js-account-delete" data-user-id="{{ account.id }}" data-account-name="{{ account.username }}">刪除帳號</button>
           {% elif account.role == 'admin' %}
             <span class="ui-muted">管理員帳號受保護</span>
           {% endif %}
@@ -39,4 +38,88 @@
     </tbody>
   </table>
 </div>
+
+<!-- 刪除帳號：在帳號審核頁直接輸入原因，不再跳到獨立刪除頁。 -->
+<dialog id="delete-confirm" aria-labelledby="delete-confirm-title" style="border:1px solid #e6e9e4;border-radius:14px;padding:28px;max-width:min(480px,calc(100vw - 36px));width:100%;box-shadow:0 24px 80px rgba(12,30,24,.17);color:#183a37;">
+  <h2 id="delete-confirm-title" style="margin:0 0 12px;font-size:25px;">確認刪除帳號</h2>
+  <p style="margin:0 0 8px;">準備刪除：<strong id="delete-target"></strong></p>
+  <p class="ui-muted" style="margin:0 0 18px;">刪除後無法復原；若帳號已有使用紀錄，系統會阻止刪除。</p>
+  <form method="post" id="delete-account-form" class="ui-form">
+    <input type="hidden" name="token" value="{{ csrf_token }}">
+    <label for="delete-reason-modal">刪除原因／處理意見（必填）
+      <textarea id="delete-reason-modal" name="delete_reason" rows="3" minlength="5" maxlength="300" required placeholder="例如：重複申請帳號、資料填寫錯誤、使用者提出刪除要求"></textarea>
+    </label>
+    <p class="ui-muted" style="font-size:13px;margin:-5px 0 2px;">至少填寫 5 個字。</p>
+    <div class="ui-actions" style="justify-content:flex-end;">
+      <button type="button" class="ui-btn" id="delete-cancel">取消</button>
+      <button type="submit" class="ui-btn ui-btn-solid-danger">確認永久刪除</button>
+    </div>
+  </form>
+</dialog>
+<script>
+(() => {
+  const dialog = document.getElementById('delete-confirm');
+  const form = document.getElementById('delete-account-form');
+  const target = document.getElementById('delete-target');
+  const reason = document.getElementById('delete-reason-modal');
+  document.querySelectorAll('.js-account-delete').forEach(button => {
+    button.addEventListener('click', () => {
+      form.action = `/admin/users/${encodeURIComponent(button.dataset.userId)}/delete`;
+      target.textContent = button.dataset.accountName;
+      reason.value = '';
+      dialog.showModal();
+      reason.focus();
+    });
+  });
+  document.getElementById('delete-cancel').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => { form.removeAttribute('action'); reason.value = ''; });
+})();
+</script>
+
+<!-- 點核准後先顯示確認視窗，再送出原本的 POST 表單。 -->
+<dialog id="approval-confirm" aria-labelledby="approval-title" style="border:1px solid #e6e9e4;border-radius:14px;padding:28px;max-width:min(450px,calc(100vw - 36px));width:100%;box-shadow:0 24px 80px rgba(12,30,24,.17);color:#183a37;">
+  <h2 id="approval-title" style="margin:0 0 12px;font-size:25px;">確認核准帳號</h2>
+  <p style="margin:0 0 8px;">確定要核准 <strong id="approval-target"></strong> 嗎？</p>
+  <p class="ui-muted" style="margin:0 0 22px;">核准後，這個帳號就可以登入系統。</p>
+  <div class="ui-actions" style="justify-content:flex-end;">
+    <button type="button" id="approval-cancel" class="ui-btn">取消</button>
+    <button type="button" id="approval-submit" class="ui-btn ui-btn-primary">確認核准</button>
+  </div>
+</dialog>
+<script>
+(() => {
+  const dialog = document.getElementById('approval-confirm');
+  const target = document.getElementById('approval-target');
+  const cancel = document.getElementById('approval-cancel');
+  const approve = document.getElementById('approval-submit');
+  let pendingForm = null;
+  let confirmedForm = null;
+
+  document.querySelectorAll('.js-account-approve').forEach(form => {
+    form.addEventListener('submit', event => {
+      if (form === confirmedForm) return;
+      event.preventDefault();
+      if (!dialog || typeof dialog.showModal !== 'function') {
+        if (window.confirm(`確定核准「${form.dataset.accountName}」？核准後此帳號即可登入。`)) {
+          confirmedForm = form;
+          form.requestSubmit();
+        }
+        return;
+      }
+      pendingForm = form;
+      target.textContent = form.dataset.accountName;
+      dialog.showModal();
+    });
+  });
+  cancel.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => { pendingForm = null; });
+  approve.addEventListener('click', () => {
+    if (!pendingForm) return;
+    const form = pendingForm;
+    confirmedForm = form;
+    dialog.close();
+    form.requestSubmit();
+  });
+})();
+</script>
 {% endblock %}

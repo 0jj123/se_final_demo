@@ -90,3 +90,64 @@
 @media (max-width: 350px) {
   .auth-quick-links { grid-template-columns: 1fr; }
 }
+
+
+/* 密碼顯示／隱藏按鈕：登入與註冊共用 */
+.auth-password-group > label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #3c4d40;
+  margin: 0 0 7px;
+}
+.auth-password-field { position: relative; }
+.auth-card .ui-form .auth-password-field input {
+  width: 100%;
+  padding-right: 54px;
+}
+.auth-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #617669;
+  cursor: pointer;
+}
+.auth-password-toggle:hover { background: #f2f6f2; color: #183a37; }
+.auth-password-toggle:focus-visible { outline: 2px solid #325b47; outline-offset: 1px; }
+.auth-password-toggle svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.auth-password-toggle .auth-eye-off { display: none; }
+.auth-password-toggle[aria-pressed="true"] .auth-eye-on { display: none; }
+.auth-password-toggle[aria-pressed="true"] .auth-eye-off { display: block; }
+
+
+/* 登入／註冊專屬：暨大櫻花背景，覆蓋一層淡白色避免干擾表單。 */
+.app-main {
+  min-height: calc(100vh - 70px);
+  background-image:
+    linear-gradient(180deg,
+      rgba(255, 255, 255, .86) 0%,
+      rgba(255, 255, 255, .83) 50%,
+      rgba(255, 255, 255, .89) 100%),
+    url('/static/images/ncnu-sakura-auth.webp');
+  background-repeat: no-repeat;
+  background-position: center 43%;
+  background-size: cover;
+}
+/* 表單卡片保留清楚的白色底，不讓櫻花影響欄位可讀性。 */
+.ui-card.ui-card-narrow.auth-card {
+  background: rgba(255, 255, 255, .97);
+  box-shadow: 0 8px 26px rgba(37, 64, 52, .065);
+}
+@media (max-width: 560px) {
+  .app-main { background-position: 48% center; }
+}
