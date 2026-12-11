@@ -687,8 +687,14 @@ async def booking_history(
     conn=Depends(getDB)
 ):
 
-    # 必須登入才能查看自己的紀錄
-    user = require_login(request)
+    # 未登入時導向登入頁；登入成功後回到借用紀錄。
+    # 保留原本的權限保護，沒有登入的人不會查到任何紀錄。
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse(
+            url="/login?next=%2Fbooking%2Fhistory",
+            status_code=303,
+        )
 
     # 只查詢目前登入者的預約
     async with conn.cursor() as cur:

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}登入{% endblock %}
 {% block head %}
+<link rel="stylesheet" href="/static/css/auth_pages.css?v=4">
 <style>
   .demo-accounts { margin-top: 20px; border-top: 1px solid #e4e4e8; padding-top: 16px; }
   .demo-accounts .ui-table td, .demo-accounts .ui-table th { padding: 8px 10px; }
@@ -8,7 +9,7 @@
 </style>
 {% endblock %}
 {% block content %}
-<section class="ui-card ui-card-narrow">
+<section class="ui-card ui-card-narrow auth-card">
   <h2>帳號登入</h2>
   {% if error %}<div class="ui-alert ui-alert-error" role="alert">{{ error }}</div>{% endif %}
   <form class="ui-form" action="/login" method="post">
@@ -22,7 +23,7 @@
     </label>
     <button type="submit" class="ui-btn ui-btn-primary">登入</button>
   </form>
-  <p style="margin-bottom: 0"><a href="/register">還沒有帳號？申請註冊</a>｜<a href="/space/">不登入，直接查詢教室</a></p>
+  
 
   {% if demo_accounts %}
   <div class="demo-accounts">
@@ -40,6 +41,14 @@
     </table>
   </div>
   {% endif %}
+  <nav class="auth-quick-links" aria-label="登入其他選項">
+    <a class="auth-quick-link auth-quick-link--soft" href="/register">
+      <span>還沒有帳號？</span><strong>申請註冊 <span aria-hidden="true">↗</span></strong>
+    </a>
+    <a class="auth-quick-link" href="/space/">
+      <span>先不登入</span><strong>直接查詢教室 <span aria-hidden="true">↗</span></strong>
+    </a>
+  </nav>
 </section>
 {% endblock %}
 
