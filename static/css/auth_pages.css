@@ -1,0 +1,92 @@
+/* 只有登入與註冊頁使用，不影響其他模組。 */
+.ui-card.ui-card-narrow.auth-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 500px;
+  min-height: 740px;
+  margin: 24px auto;
+  padding: 26px 26px 24px;
+  display: flex;
+  flex-direction: column;
+  border-top: 14px solid #f3dfeb;
+  border-radius: 21px;
+}
+
+/* 成功送出註冊後，維持精簡卡片，不產生大片空白。 */
+.ui-card.ui-card-narrow.auth-card--success { min-height: 0; }
+
+.auth-card h2 {
+  color: #193d34;
+  margin: 0 0 22px;
+  font-size: 23px;
+  line-height: 1.5;
+}
+.auth-card > .ui-muted { margin: -4px 0 18px; }
+.auth-card .ui-form { gap: 14px; }
+.auth-card .ui-form label { gap: 7px; }
+.auth-card .ui-form .ui-btn[type="submit"] { margin-top: 3px; }
+
+.auth-card .demo-accounts {
+  margin-top: 22px;
+  border-top: 1px solid #e9eeeb;
+  padding-top: 17px;
+}
+.auth-card .demo-accounts .ui-table { width: 100%; }
+.auth-card .demo-accounts .ui-table th,
+.auth-card .demo-accounts .ui-table td { padding: 7px 8px; }
+
+/* Demo 帳號表格表頭：柔和奶油黃色 */
+.auth-card .demo-accounts .ui-table th {
+  background: #f8eccd;
+  color: #52462d;
+}
+
+/* 統一兩頁底部：兩張輕量的導覽選項，代替擁擠的文字連結。 */
+.auth-quick-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 20px; /* 緊跟表單/測試帳號，不再被推到卡片底部 */
+  margin-bottom: 0;
+  padding-top: 10px;
+}
+.auth-quick-link {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-height: 68px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  border: 1px solid #e1e8e3;
+  border-radius: 12px;
+  text-decoration: none;
+  background: #fbfcfb;
+  transition: background .18s ease, border-color .18s ease;
+}
+.auth-quick-link--soft {
+  background: #fcf2f7;
+  border-color: #efdee8;
+}
+.auth-quick-link span { color: #738177; font-size: 12px; }
+.auth-quick-link strong { color: #234a3d; font-size: 14px; font-weight: 700; }
+.auth-quick-link strong span { color: inherit; font-size: inherit; }
+.auth-quick-link:hover { background: #f1f7f2; border-color: #b5cfc0; }
+.auth-quick-link--soft:hover { background: #f9e8f0; border-color: #e4c8d6; }
+.auth-quick-link:focus-visible { outline: 2px solid #325b47; outline-offset: 3px; }
+.auth-card--success .auth-quick-links { grid-template-columns: 1fr; margin-top: 16px; }
+
+@media (max-width: 560px) {
+  .ui-card.ui-card-narrow.auth-card {
+    min-height: 0;
+    max-width: 500px;
+    margin: 16px auto;
+    padding: 22px 18px;
+  }
+  .auth-quick-links { gap: 8px; margin-bottom: 0; }
+  .auth-quick-link { padding: 10px; }
+  .auth-quick-link strong { font-size: 13px; }
+}
+@media (max-width: 350px) {
+  .auth-quick-links { grid-template-columns: 1fr; }
+}

@@ -557,6 +557,7 @@ async def calendar_page(request: Request, conn=Depends(getDB)):
 		"rooms": await list_rooms(conn),
 		"teachers": await list_teachers(conn),
 		"initial_date": initial_date,
+		"pairs": await list_conflict_pairs(conn),
 	})
 
 
@@ -606,7 +607,7 @@ async def calendar_events(
 			"title": f"{s['course_name']}｜{s['room_code']}｜{s['teacher_name'] or '未指派'}",
 			"start": f"{s['schedule_date'].isoformat()}T{s['start_time'].strftime('%H:%M')}",
 			"end": f"{s['schedule_date'].isoformat()}T{s['end_time'].strftime('%H:%M')}",
-			"color": "#d92d20" if s["id"] in conflict_ids else "#3b4a6b",
+			"color": "#b8472f" if s["id"] in conflict_ids else "#2f6b57",
 			"extendedProps": {"courseId": s["course_id"], "conflict": s["id"] in conflict_ids},
 		}
 		for s in slots

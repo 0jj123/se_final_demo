@@ -1,35 +1,37 @@
 {% extends "base.html" %}
+{% block head %}
+<style>
+  .home-hero { text-align: center; padding: 32px 0 40px; }
+  .home-hero h1 { margin: 0 0 24px; font: 700 clamp(32px, 5vw, 60px)/1.3 'Noto Serif TC', serif; color:#183a37; }
+  .home-search { display: flex; gap: 8px; max-width: 620px; margin: 0 auto; padding: 8px; background: #fff; border: 2px solid #183a37; border-radius: 99px; }
+  .home-search:focus-within { box-shadow: 0 0 0 4px #bfe3d0; }
+  .home-search input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 0 16px; font: inherit; font-size: 17px; background: transparent; }
+  .home-search button { border: 0; border-radius: 99px; background: #183a37; color: #fff; font: inherit; font-weight: 700; padding: 10px 26px; cursor: pointer; }
+  .home-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
+  .home-block { display: flex; flex-direction: column; gap: 12px; min-height: 220px; box-sizing: border-box; padding: 32px; border-radius: 32px 32px 32px 8px; text-decoration: none; color: #183a37; }
+  .home-block:hover { color: #183a37; box-shadow: 0 12px 28px #183a3724; }
+  .home-block h2 { margin: 0; font: 700 28px 'Noto Serif TC', serif; }
+  .home-block p { margin: 0; }
+  .home-block strong { margin-top: auto; }
+</style>
+{% endblock %}
 {% block content %}
-<div class="ui-page-head">
-	<div>
-		<p class="ui-breadcrumb">國立暨南國際大學 管理學院</p>
-		<h1>管院空間與排課系統</h1>
-	</div>
+<section class="home-hero">
+  <h1>今天想用哪一間教室？</h1>
+  <form class="home-search" action="/space/" method="get">
+    <input type="search" name="q" aria-label="搜尋教室" placeholder="輸入教室編號或名稱">
+    <button type="submit">搜尋</button>
+  </form>
+</section>
+<div class="home-blocks">
+  <a class="home-block" href="/space/" style="background:#bfe3d0">
+    <h2>空間查詢</h2><p>瀏覽教室資訊、360 全景照片與各樓層平面圖，不需登入。</p><strong>進入空間查詢</strong>
+  </a>
+  <a class="home-block" href="/booking/" style="background:#ffc9b5">
+    <h2>預約借用</h2><p>查看教室每週借用狀況，預約教室並借用鑰匙、投影筆等物品。</p><strong>進入預約借用</strong>
+  </a>
+  <a class="home-block" href="/schedule/" style="background:#d6ccf5">
+    <h2>志願排課</h2><p>老師登記希望的上課時段與教室，管理員檢視週日曆與時間衝突。</p><strong>進入志願排課</strong>
+  </a>
 </div>
-
-<div class="ui-cards">
-	<a class="ui-card ui-link-card" href="/space/">
-		<h3>管院空間查詢</h3>
-		<p>瀏覽教室資訊、360 全景照片與各樓層平面圖，不需登入。</p>
-	</a>
-	<a class="ui-card ui-link-card" href="/booking/">
-		<h3>空間／物品預約借用</h3>
-		<p>查看教室每週借用狀況，預約教室並借用鑰匙、投影筆等物品。</p>
-	</a>
-	<a class="ui-card ui-link-card" href="/schedule/">
-		<h3>志願排課</h3>
-		<p>老師登記希望的上課時段與教室，管理員檢視週日曆與時間衝突。</p>
-	</a>
-</div>
-
-{% if user and user.role == "admin" %}
-<h2 style="font-size: 18px; margin: 32px 0 12px">管理員捷徑</h2>
-<div class="ui-actions">
-	<a class="ui-btn" href="/admin/users">帳號審核</a>
-	<a class="ui-btn" href="/space/admin/rooms">教室管理</a>
-	<a class="ui-btn" href="/booking/admin">預約審核</a>
-	<a class="ui-btn" href="/schedule/calendar">排課週日曆</a>
-	<a class="ui-btn" href="/schedule/conflicts">排課衝突</a>
-</div>
-{% endif %}
 {% endblock %}

@@ -1,6 +1,13 @@
 {% extends "base.html" %}
 {% block title %}管院平面圖｜{{ map.label }}{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/css/space-map.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/space-map.css">
+<style>
+  .floor-links a { display:inline-block; padding:8px 20px; border:1px solid #183a37; border-radius:99px; text-decoration:none; }
+  .floor-links a[aria-current="page"] { background:#183a37; color:#fff; }
+  .map-layout { display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:20px; align-items:start; }
+  .map-side { background:#eaf5ef; border-radius:24px; padding:24px; }
+  @media (max-width:800px) { .map-layout { grid-template-columns:1fr; } }
+</style>{% endblock %}
 {% block content %}
 <h2>管理學院平面圖</h2>
 <p><a href="/space/">返回教室查詢</a>{% if user and user.role == 'admin' %} · <a href="/space/admin/rooms">教室管理與位置設定</a>{% endif %}</p>
@@ -17,16 +24,23 @@
   <button type="button" data-map-zoom="2">放大200%</button>
   <a href="{{ map.image }}" target="_blank" rel="noopener">開啟完整原圖</a>
 </div>
+<div class="map-layout">
 <div class="map-scroll" tabindex="0" aria-label="可捲動的樓層平面圖">
   <div class="map-canvas" id="mapCanvas">
     <img src="{{ map.image }}" alt="管理學院{{ map.label }}平面圖">
     {% for room in placed %}
     <a class="map-pin{% if selected_room == room.id %} selected{% endif %}"
        style="left: {{ room.map_x }}%; top: {{ room.map_y }}%;"
-       href="/space/{{ room.id }}" title="{{ room.code }}｜{{ room.name }}"
+       href="/space/{{ room.id }}" title="{{ room.code }}｜{{ room.name }}" data-id="{{ room.id }}" data-code="{{ room.code }}" data-capacity="{{ room.capacity or '未提供' }}"
        aria-label="查看{{ room.code }}的詳細資訊">{{ room.code }}</a>
     {% endfor %}
   </div>
+</div>
+<aside class="map-side" id="mapSide" aria-live="polite">
+  <img id="sidePhoto" alt="" hidden style="width:100%;height:160px;object-fit:cover;border-radius:16px">
+  <h3 id="sideName">點選教室</h3><p>點平面圖上的標記，這裡會顯示教室資訊。</p>
+  <div id="sideActions" hidden><a class="ui-btn" id="sideDetail">查看詳情與 360°</a> <a class="ui-btn ui-btn-primary" id="sideBook">預約這間</a></div>
+</aside>
 </div>
 <p class="map-note">圖源：<a href="{{ map_source }}" target="_blank" rel="noopener">管理學院官方樓層平面圖</a>。底圖為院方示意圖，實際使用情形以現場為準。</p>
 <h3>本層資料庫教室（{{ rooms | length }}間）</h3>
@@ -39,4 +53,17 @@
   {% else %}<li>本層尚未建立教室資料，仍可瀏覽官方平面圖。</li>{% endfor %}
 </ul>
 {% endblock %}
-{% block scripts %}<script src="/static/js/space-map.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/js/space-map.js"></script>
+<script src="/static/js/room-photos.js"></script>
+<script>
+document.querySelectorAll('.map-pin').forEach(pin => pin.addEventListener('click', e => {
+  e.preventDefault();
+  document.getElementById('sideName').textContent = pin.title;
+  document.querySelector('#mapSide p').textContent = '{{ map.label }}・可容納 ' + pin.dataset.capacity + ' 人';
+  const img = document.getElementById('sidePhoto'), info = (window.ROOM_PHOTOS || {})[pin.dataset.code];
+  img.hidden = !info; if (info) { img.src = info.image; img.alt = pin.dataset.code + ' 教室照片'; }
+  document.getElementById('sideDetail').href = '/space/' + pin.dataset.id;
+  document.getElementById('sideBook').href = '/booking/?room_id=' + pin.dataset.id;
+  document.getElementById('sideActions').hidden = false;
+}));
+</script>{% endblock %}

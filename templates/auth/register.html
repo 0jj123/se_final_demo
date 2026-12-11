@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}註冊帳號{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/auth_pages.css?v=4">{% endblock %}
 {% block content %}
-<section class="ui-card ui-card-narrow" style="max-width: 500px">
+<section class="ui-card ui-card-narrow auth-card{% if success %} auth-card--success{% endif %}">
   {% if success %}
     <h2>註冊申請已送出</h2>
     <p>帳號目前為待審核，管理員核准後才能登入。</p>
@@ -29,8 +30,17 @@
       </label>
       <button type="submit" class="ui-btn ui-btn-primary">送出註冊申請</button>
     </form>
-    <p><a href="/login">已有帳號？前往登入</a></p>
+
   {% endif %}
-  <p style="margin-bottom: 0"><a href="/space/">不登入，直接查詢教室</a></p>
+  <nav class="auth-quick-links" aria-label="註冊其他選項">
+    {% if not success %}
+    <a class="auth-quick-link auth-quick-link--soft" href="/login">
+      <span>已有帳號？</span><strong>前往登入 <span aria-hidden="true">↗</span></strong>
+    </a>
+    {% endif %}
+    <a class="auth-quick-link" href="/space/">
+      <span>先不註冊</span><strong>直接查詢教室 <span aria-hidden="true">↗</span></strong>
+    </a>
+  </nav>
 </section>
 {% endblock %}
