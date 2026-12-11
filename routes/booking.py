@@ -31,6 +31,14 @@ async def index(
     conn=Depends(getDB)
 ):
 
+    # 預約模組一律需要登入：訪客直接前往登入頁，成功後回到預約頁。
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse(
+            url="/login?next=%2Fbooking%2F",
+            status_code=303,
+        )
+
     # 取得所有教室與可借用物品
     async with conn.cursor() as cur:
         await cur.execute("""
@@ -102,7 +110,7 @@ async def index(
         request,
         "booking/index.html",
         {
-            "user": get_current_user(request),
+            "user": user,
             "csrf_token": csrf_token(request),
             "rooms": rooms,
             "items": items,
@@ -121,11 +129,15 @@ async def index(
 
 @router.get("/availability")
 async def booking_item_availability(
+    request: Request,
     booking_date: date,
     start_time: time,
     end_time: time,
     conn=Depends(getDB),
 ):
+    # 防止訪客直接透過 API 讀取設備剩餘數量。
+    require_login(request)
+
     if booking_date < date.today():
         raise HTTPException(status_code=400, detail="不能查詢過去的預約日期")
     if start_time >= end_time:
@@ -386,6 +398,13 @@ async def admin_bookings(
     request: Request,
     conn=Depends(getDB)
 ):
+
+    # 未登入先到登入頁；登入後仍須符合管理員權限。
+    if not get_current_user(request):
+        return RedirectResponse(
+            url="/login?next=%2Fbooking%2Fadmin",
+            status_code=303,
+        )
 
     # 只有管理員可以查看
     user = require_login(
