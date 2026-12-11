@@ -1,15 +1,82 @@
 {% extends "base.html" %}
 {% block title %}管理員預約管理｜管院空間與排課系統{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=9">{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=9">
+<style>
+  /* 僅調整管理員預約頁的頁首，不影響其他頁面與預約功能 */
+  .ag-page.ag-admin { background: transparent; }
+  /* 把管理員預約頁與帳號審核表格的邊框、間距統一。 */
+  .ag-page.ag-admin .page-admin-head {
+    margin: 4px 0 22px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid #e1e6e2;
+  }
+  .ag-page.ag-admin .page-admin-label { margin-bottom: 10px; }
+  .ag-page.ag-admin .page-admin-title {
+    font-size: clamp(36px, 5vw, 50px);
+    line-height: 1.18;
+  }
+  /* 舊版 .ag-section 預設頂部 35px 留白；這一頁沒有副標題，不需要。 */
+  .ag-page.ag-admin .ag-admin-section {
+    margin: 0;
+    padding: 0 0 28px;
+    border-top: 0;
+  }
+  .ag-page.ag-admin .ag-table-scroll {
+    border: 1px solid #dce7e0;
+    border-radius: 17px;
+    background: #fff;
+    overflow-x: auto;
+    overflow-y: hidden;
+    box-shadow: 0 3px 16px rgba(25, 59, 44, .035);
+  }
+  .ag-page.ag-admin .ag-data-table {
+    margin: 0;
+  }
+  .ag-page.ag-admin .ag-data-table thead {
+    background: #eaf4ef;
+  }
+  .ag-page.ag-admin .ag-data-table th {
+    padding: 14px 15px;
+    font-size: 12px;
+    color: #4d6958;
+    border-bottom: 1px solid #dce7e0;
+  }
+  .ag-page.ag-admin .ag-data-table td {
+    padding: 16px 15px;
+    background: #fff;
+    border-bottom: 1px solid #edf0ee;
+  }
+  .ag-page.ag-admin .ag-data-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .ag-page.ag-admin .ag-data-table tbody tr:hover td {
+    background: #f7faf8;
+  }
+  .ag-page.ag-admin .ag-data-table th:first-child,
+  .ag-page.ag-admin .ag-data-table td:first-child {
+    padding-left: 17px;
+  }
+  .ag-page.ag-admin .ag-empty-records {
+    border: 1px solid #dce7e0;
+    border-radius: 17px;
+    background: #fff;
+    padding: 35px 22px;
+    text-align: center;
+  }
+  @media (max-width: 640px) {
+    .ag-page.ag-admin .page-admin-head { margin-bottom: 16px; padding-bottom: 15px; }
+    .ag-page.ag-admin .page-admin-title { font-size: 36px; }
+  }
+</style>
+{% endblock %}
 {% block content %}
 <div class="ag-page ag-admin">
   <header class="page-admin-head">
     <p class="page-admin-label">管理員</p>
     <h1 class="page-admin-title">預約管理</h1>
   </header>
-  <nav class="ag-tabs" aria-label="預約功能導覽"><a class="ag-tab" href="/booking/">教室預約</a><a class="ag-tab" href="/booking/history">我的借用紀錄</a><a class="ag-tab is-current" href="/booking/admin" aria-current="page">管理員預約管理</a></nav>
   <section class="ag-section ag-admin-section">
-    <div class="ag-section-title-row"><div><h2>預約申請與借用紀錄</h2></div></div>
     {% if bookings %}
     <div class="ag-table-scroll"><table class="ag-data-table ag-admin-table">
       <thead><tr><th>編號</th><th>申請人</th><th>教室</th><th>日期與時間</th><th>審核</th><th>借還</th><th>審核意見</th><th>操作</th></tr></thead>

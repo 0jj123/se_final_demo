@@ -150,6 +150,18 @@ async def login(
     return RedirectResponse(destination, status_code=303)
 
 
+@router.get("/logout/confirm-token")
+async def logout_confirm_token(request: Request):
+    """供共用導覽列的登出確認視窗取得 CSRF token。"""
+    if not get_current_user(request):
+        raise HTTPException(status_code=401, detail="請先登入")
+    from fastapi.responses import JSONResponse
+    return JSONResponse(
+        {"token": csrf_token(request)},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @router.get("/logout")
 async def logout_page(request: Request):
     # 原本共用導覽列使用 GET 連結；這裡先顯示確認頁。

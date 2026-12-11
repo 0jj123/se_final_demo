@@ -534,3 +534,182 @@ a:hover { color: var(--ui-primary-hover); }
   .page-admin-title { font-size: 34px; }
   .page-hero h1 { font-size: 28px; }
 }
+
+/* ===== 暨南大學導覽列校徽：各角色導覽一致 ===== */
+.app-sidebar {
+  align-items: center;
+  column-gap: 8px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.app-brand,
+.app-brand:hover {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
+  margin: 0 9px 0 0;
+  padding: 0 11px 0 0;
+  width: auto;
+  white-space: nowrap;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.app-brand-logo {
+  display: block;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+.app-brand-text {
+  display: inline-block;
+  font-family: 'Noto Serif TC', 'Noto Sans TC', serif;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+@media (max-width: 860px) {
+  .app-sidebar { align-items: center; row-gap: 8px; }
+  .app-brand { padding: 0; margin-right: 8px; }
+}
+@media (max-width: 620px) {
+  .app-brand { width: 100%; margin-bottom: 3px; }
+  .app-brand-logo { width: 32px; height: 32px; flex-basis: 32px; }
+  .app-brand-text { font-size: 18px; }
+  .app-sidebar .app-nav-link { padding-left: 10px; padding-right: 10px; }
+}
+
+
+/* ===== 導覽列右側帳號區：登入 / 註冊 / 已登入 / 登出 ===== */
+/* 只作用於導覽列的帳號區；登入頁表單與權限檢查不受影響。 */
+.app-sidebar .app-account {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  line-height: 1.4;
+}
+.app-account-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 11px;
+  border-radius: 999px;
+  background: #f0f5f1;
+  color: #26473b;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.app-account-identity strong { color: #183a37; font-size: 13px; font-weight: 700; }
+.app-account-role { color: #697b70; }
+.app-account-status {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: #7da78d;
+}
+.app-sidebar .app-account .app-account-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 37px;
+  padding: 0 17px;
+  border-radius: 999px;
+  border: 1px solid #cddbd2;
+  background: #fff;
+  color: #24473d;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.app-sidebar .app-account .app-account-btn:hover,
+.app-sidebar .app-account .app-account-btn:focus-visible {
+  background: #edf5ef;
+  border-color: #91b19d;
+  color: #183a37;
+}
+/* 首頁與其他頁：登入、註冊都保留細框，不預設選取任何一個。 */
+.app-sidebar .app-account .app-account-btn--login,
+.app-sidebar .app-account .app-account-btn--register {
+  background: #fff;
+  border-color: #cddbd2;
+  color: #183a37;
+}
+/* 只有進到登入頁或註冊頁，對應的選項才變深綠色。 */
+.app-sidebar .app-account .app-account-btn.is-active,
+.app-sidebar .app-account .app-account-btn.is-active:hover,
+.app-sidebar .app-account .app-account-btn.is-active:focus-visible {
+  background: #183a37;
+  border-color: #183a37;
+  color: #fff;
+}
+.app-sidebar .app-account .app-account-btn--logout {
+  padding: 0 14px;
+}
+@media (max-width: 680px) {
+  .app-sidebar .app-account { gap: 7px; }
+  .app-account-identity { padding: 7px 9px; }
+  .app-sidebar .app-account .app-account-btn { min-height: 34px; padding: 0 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar .app-account .app-account-btn { transition: none; }
+}
+
+
+/* ===== 登出二次確認：全站共用彈出視窗 ===== */
+.logout-dialog {
+  width: min(480px, calc(100vw - 36px));
+  max-width: none;
+  max-height: calc(100dvh - 36px);
+  box-sizing: border-box;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #e6ece7;
+  border-radius: 17px;
+  background: #fff;
+  color: #183a37;
+  box-shadow: 0 20px 70px rgba(19, 46, 37, .16);
+}
+.logout-dialog::backdrop {
+  background: rgba(13, 35, 30, .35);
+  backdrop-filter: blur(3px);
+}
+.logout-dialog-body { padding: 31px 31px 27px; }
+.logout-dialog h2 {
+  margin: 0 0 18px;
+  font: 700 24px/1.4 'Noto Serif TC', 'Noto Sans TC', sans-serif;
+}
+.logout-dialog p { margin: 0 0 12px; line-height: 1.7; }
+.logout-dialog-note { color: #68786f; font-size: 13px; }
+.logout-dialog-error { color: #a13d34; font-size: 13px; }
+.logout-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 27px; }
+.logout-dialog-actions button {
+  min-height: 42px;
+  padding: 0 20px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.logout-dialog-cancel { background: #fff; color: #183a37; border: 1px solid #d9e4de; }
+.logout-dialog-cancel:hover { background: #f4f7f5; }
+.logout-dialog-submit { background: #183a37; color: #fff; border: 1px solid #183a37; }
+.logout-dialog-submit:hover:not(:disabled) { background: #2c5550; }
+.logout-dialog-submit:disabled { cursor: wait; opacity: .5; }
+.logout-dialog-actions button:focus-visible { outline: 2px solid #719d8d; outline-offset: 2px; }
+@media (max-width: 480px) {
+  .logout-dialog-body { padding: 24px 20px; }
+  .logout-dialog-actions button { flex: 1; padding: 0 10px; }
+}
