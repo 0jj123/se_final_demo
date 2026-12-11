@@ -63,7 +63,15 @@ document.querySelectorAll('.map-pin').forEach(pin => pin.addEventListener('click
   const img = document.getElementById('sidePhoto'), info = (window.ROOM_PHOTOS || {})[pin.dataset.code];
   img.hidden = !info; if (info) { img.src = info.image; img.alt = pin.dataset.code + ' 教室照片'; }
   document.getElementById('sideDetail').href = '/space/' + pin.dataset.id;
-  document.getElementById('sideBook').href = '/booking/?room_id=' + pin.dataset.id;
+  const bookUrl = '/booking/?room_id=' + pin.dataset.id;
+  document.getElementById('sideBook').href = {{ 'true' if user else 'false' }} ? bookUrl : '/login?next=' + encodeURIComponent(bookUrl);
   document.getElementById('sideActions').hidden = false;
 }));
+// 從教室清單或詳細頁的「平面圖位置」按鈕進來時，自動選取該教室並捲到標記位置
+(() => {
+  const selected = document.querySelector('.map-pin.selected');
+  if (!selected) return;
+  selected.click();
+  selected.scrollIntoView({ block: 'center', inline: 'center' });
+})();
 </script>{% endblock %}

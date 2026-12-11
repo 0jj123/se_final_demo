@@ -4,16 +4,41 @@ from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from psycopg import sql
 from psycopg.errors import UniqueViolation, ForeignKeyViolation
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, quote
+from datetime import date, timedelta
 
 from db import getDB
 from routes.auth import get_current_user, require_login, csrf_token, check_csrf
-from routes.space_map import router as map_router
+from routes.space_map import router as map_router, has_position, FLOOR_MAPS
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
 # 固定的 /map 路由需先註冊，避免被 /{room_id} 當成教室編號。
 router.include_router(map_router)
+
+WEEKDAY_NAMES = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]
+
+
+def booking_url(user, room_id: int, week: date | None = None) -> str:
+    """預約這間教室的網址；訪客先登入，登入後直接回到該教室的預約頁。"""
+    target = f"/booking/?room_id={room_id}"
+    if week:
+        target += f"&week_date={week.isoformat()}"
+    if user:
+        return target
+    return "/login?next=" + quote(target, safe="")
+
+
+def add_links(room, user):
+    """替教室加上清單與詳細頁共用的按鈕網址。"""
+    room = dict(room)
+    room["map_url"] = (
+        f"/space/map?floor={room['floor']}&room={room['id']}"
+        if room.get("floor") in FLOOR_MAPS else None
+    )
+    room["on_map"] = has_position(room) if "map_x" in room else False
+    room["booking_url"] = booking_url(user, room["id"])
+    return room
 
 
 @router.get("/")
@@ -31,7 +56,8 @@ async def index(
 
         cursor = await conn.execute(
             """
-            SELECT id, code, name, floor, capacity, description
+            SELECT id, code, name, floor, capacity, description,
+                   map_x, map_y, map_floor
             FROM rooms
             WHERE code ILIKE %s OR name ILIKE %s
             ORDER BY code
@@ -42,19 +68,21 @@ async def index(
         # 沒有搜尋文字時，列出所有教室
         cursor = await conn.execute(
             """
-            SELECT id, code, name, floor, capacity, description
+            SELECT id, code, name, floor, capacity, description,
+                   map_x, map_y, map_floor
             FROM rooms
             ORDER BY code
             """
         )
 
-    rooms = await cursor.fetchall()
+    user = get_current_user(request)
+    rooms = [add_links(room, user) for room in await cursor.fetchall()]
 
     return templates.TemplateResponse(
         request,
         "space/index.html",
         {
-            "user": get_current_user(request),
+            "user": user,
             "rooms": rooms,
             "q": q,
         },
@@ -66,12 +94,13 @@ async def index(
 async def detail(
     request: Request,
     room_id: int,
+    week: date | None = None,
     conn=Depends(getDB),
 ):
     cursor = await conn.execute(
         """
         SELECT id, code, name, floor, capacity,
-               description, pano_url
+               description, pano_url, map_x, map_y, map_floor
         FROM rooms
         WHERE id = %s
         """,
@@ -86,14 +115,51 @@ async def detail(
             detail="找不到這間教室",
         )
 
+    user = get_current_user(request)
+    room = add_links(room, user)
+
+    # 本週借用狀況：只讀取模組二的 bookings 資料表（待審核與已核准都算已被登記）
+    monday = (week or date.today())
+    monday = monday - timedelta(days=monday.weekday())
+    sunday = monday + timedelta(days=6)
+    cursor = await conn.execute(
+        """
+        SELECT booking_date, start_time, end_time, status
+        FROM bookings
+        WHERE room_id = %s
+          AND booking_date BETWEEN %s AND %s
+          AND status IN ('pending', 'approved')
+        ORDER BY booking_date, start_time
+        """,
+        (room_id, monday, sunday),
+    )
+    bookings = await cursor.fetchall()
+    week_days = []
+    for i in range(7):
+        day = monday + timedelta(days=i)
+        week_days.append({
+            "date": day,
+            "weekday": WEEKDAY_NAMES[i],
+            "is_today": day == date.today(),
+            "slots": [b for b in bookings if b["booking_date"] == day],
+        })
+
     return templates.TemplateResponse(
         request,
         "space/detail.html",
         {
-            "user": get_current_user(request),
+            "user": user,
             "room": room,
+            "week_days": week_days,
+            "monday": monday,
+            "sunday": sunday,
+            "prev_week": (monday - timedelta(days=7)).isoformat(),
+            "next_week": (monday + timedelta(days=7)).isoformat(),
+            "is_this_week": monday <= date.today() <= sunday,
+            "week_booking_url": booking_url(user, room["id"], monday),
         },
     )
+
 
 @router.get("/admin/rooms")
 async def admin_rooms(
