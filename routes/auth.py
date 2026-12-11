@@ -1,5 +1,6 @@
 """共用登入與登出。保留其他模組使用的兩個權限函式。"""
 import secrets
+import logging
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -283,7 +284,7 @@ async def approve_user(
         """
         UPDATE users SET status = 'approved'
         WHERE id = %s AND status = 'pending' AND role IN ('user', 'teacher')
-        RETURNING id
+        RETURNING username
         """,
         (user_id,),
     )
@@ -291,6 +292,7 @@ async def approve_user(
     if updated is None:
         raise HTTPException(status_code=409, detail="此帳號不存在或已處理，請回審核頁重新確認")
     await conn.commit()
+    request.session["account_notice"] = "已核准帳號：" + updated["username"]
     return RedirectResponse("/admin/users", status_code=303)
 
 
@@ -361,11 +363,35 @@ async def delete_user(
     request: Request,
     user_id: int,
     token: str = Form(...),
-    confirm_username: str = Form(..., min_length=1, max_length=50),
+    delete_reason: str = Form(..., min_length=1, max_length=300),
     conn=Depends(getDB),
 ):
     user = await checked_admin(request, conn)
     check_csrf(request, token)
+    # 不再要求重新輸入帳號名稱，改成必填的刪除原因。
+    # 後端也驗證，避免繞過前端 required / minlength。
+    reason = " ".join(delete_reason.split())
+    if len(reason) < 5:
+        cursor = await conn.execute(
+            "SELECT id, username, role, status FROM users WHERE id = %s", (user_id,)
+        )
+        target = await cursor.fetchone()
+        if target is None:
+            raise HTTPException(status_code=404, detail="帳號不存在")
+        if target["role"] == "admin" or target["id"] == user["id"]:
+            raise HTTPException(status_code=403, detail="不能刪除管理員或目前登入的帳號")
+        return templates.TemplateResponse(
+            request,
+            "auth/delete_user.html",
+            {
+                "user": user,
+                "account": target,
+                "csrf_token": csrf_token(request),
+                "error": "請填寫至少 5 個字的刪除原因。",
+                "delete_reason": delete_reason,
+            },
+            status_code=400,
+        )
     try:
         # 鎖住目標帳號後檢查紀錄，確認無關聯資料才刪除。
         async with conn.transaction():
@@ -377,8 +403,6 @@ async def delete_user(
                 raise HTTPException(status_code=404, detail="帳號不存在或已刪除")
             if account["role"] == "admin" or account["id"] == user["id"]:
                 raise HTTPException(status_code=403, detail="不能刪除管理員或目前登入的帳號")
-            if confirm_username != account["username"]:
-                raise HTTPException(status_code=400, detail="確認帳號不一致，尚未刪除")
             if await account_has_records(conn, user_id):
                 raise HTTPException(status_code=409, detail="此帳號已有使用紀錄，不能刪除")
             await conn.execute("DELETE FROM users WHERE id = %s", (user_id,))
@@ -386,5 +410,11 @@ async def delete_user(
     except ForeignKeyViolation:
         await conn.rollback()
         raise HTTPException(status_code=409, detail="此帳號仍有關聯資料，不能刪除")
-    request.session["account_notice"] = "已刪除帳號：" + account["username"]
+    # 記下操作人、目標及原因；不需要為此新增資料表。
+    # 日誌是否長期保留，取決於部署環境的日誌保存設定。
+    logging.getLogger("se_final.account_audit").warning(
+        "admin_id=%s deleted user_id=%s username=%r reason=%r",
+        user["id"], account["id"], account["username"], reason,
+    )
+    request.session["account_notice"] = "已刪除帳號：" + account["username"] + "（原因：" + reason + "）"
     return RedirectResponse("/admin/users", status_code=303)
