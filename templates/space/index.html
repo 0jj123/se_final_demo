@@ -3,6 +3,7 @@
 {% block title %}管院空間查詢{% endblock %}
 
 {% block head %}
+<link rel="stylesheet" href="/static/css/space.css">
 <style>
   .search-form { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:24px; }
   .search-form input { flex:1; min-width:150px; padding:12px 20px; border:2px solid #183a37; border-radius:99px; font:inherit; }
@@ -32,14 +33,6 @@
   .room-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:auto; padding-top:14px; }
   .room-actions .ui-btn { flex:1 1 auto; }
 
-  /* 可用時間與容量篩選 */
-  .filter-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin:0 0 14px; }
-  .filter-group { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-  .filter-group > span { font-size:14px; font-weight:600; color:#4d5e54; }
-  .filter-chip { display:inline-flex; align-items:center; min-height:36px; padding:0 14px; border-radius:999px;
-                 border:1px solid #dbe8e1; background:#fff; color:#183a37; font-size:14px; font-weight:600; text-decoration:none; }
-  .filter-chip:hover { background:#eef6f1; color:#183a37; }
-  .filter-chip.is-active { background:#183a37; border-color:#183a37; color:#fff; }
 
   /* 教室目前狀態 */
   .room-status { display:flex; flex-direction:column; gap:4px; margin-top:8px; font-size:13px; }
@@ -53,6 +46,7 @@
 {% endblock %}
 
 {% block content %}
+<div class="space-ui">
 <section class="page-hero page-hero--space">
   <h1>空間查詢</h1>
   <div class="page-hero-actions">
@@ -156,4 +150,5 @@
   });
 })();
 </script>
+</div>
 {% endblock %}

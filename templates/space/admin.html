@@ -2,7 +2,10 @@
 
 {% block title %}教室管理{% endblock %}
 
+{% block head %}<link rel="stylesheet" href="/static/css/space.css">{% endblock %}
+
 {% block content %}
+<div class="space-ui">
 <header class="page-admin-head">
   <p class="page-admin-label">管理員</p>
   <h1 class="page-admin-title">教室管理</h1>
@@ -44,5 +47,6 @@
       {% endfor %}
     </tbody>
   </table>
+</div>
 </div>
 {% endblock %}
