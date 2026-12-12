@@ -2,6 +2,7 @@
 # 模組二：空間／物品預約借用
 
 from datetime import date, datetime, time, timedelta, timezone
+from urllib.parse import quote
 
 from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import RedirectResponse
@@ -40,6 +41,40 @@ def ensure_future_booking_start(booking_date: date, start_time: time):
         )
 
 
+# 校園預約時限（與介面說明一致，未來可改為管理員設定）
+REGULAR_BOOKING_HOURS = 24      # 正常線上預約：提前 24 小時以上
+URGENT_BOOKING_HOURS = 3        # 3～24 小時：急件，需另外聯絡系辦
+APPROVED_CANCEL_HOURS = 12     # 已核准：使用前至少 12 小時可自行取消
+
+
+def booking_start_at(booking_date: date, start_time: time) -> datetime:
+    return datetime.combine(booking_date, start_time, tzinfo=TAIPEI_TZ)
+
+
+def hours_until_booking(booking_date: date, start_time: time) -> float:
+    return (booking_start_at(booking_date, start_time) - taipei_now()).total_seconds() / 3600
+
+
+def ensure_online_booking_window(booking_date: date, start_time: time) -> None:
+    """線上預約需至少提前三小時；未滿二十四小時的申請屬急件。"""
+    if hours_until_booking(booking_date, start_time) < URGENT_BOOKING_HOURS:
+        raise HTTPException(
+            status_code=400,
+            detail="距離使用開始不足 3 小時，線上無法預約。若有急需，請直接聯絡系辦。",
+        )
+
+
+def can_user_cancel(booking) -> bool:
+    if booking["checked_out_at"] is not None or booking["returned_at"] is not None:
+        return False
+    hours_left = hours_until_booking(booking["booking_date"], booking["start_time"])
+    if booking["status"] == "pending":
+        return hours_left > 0
+    if booking["status"] == "approved":
+        return hours_left >= APPROVED_CANCEL_HOURS
+    return False
+
+
 
 # =====================================
 # 1. 預約首頁與每週借用查詢
@@ -52,6 +87,16 @@ async def index(
     week_date: date | None = None,
     conn=Depends(getDB)
 ):
+
+    # 模組二預約頁面僅提供已登入使用者；保留原本網址與選定教室。
+    if get_current_user(request) is None:
+        next_path = request.url.path
+        if request.url.query:
+            next_path += "?" + request.url.query
+        return RedirectResponse(
+            url="/login?next=" + quote(next_path, safe=""),
+            status_code=303,
+        )
 
     # 取得所有教室與可借用物品
     async with conn.cursor() as cur:
@@ -149,7 +194,7 @@ async def booking_item_availability(
     end_time: time,
     conn=Depends(getDB),
 ):
-    ensure_future_booking_start(booking_date, start_time)
+    ensure_online_booking_window(booking_date, start_time)
     if start_time >= end_time:
         raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間")
 
@@ -236,7 +281,7 @@ async def create_booking(
         )
 
     # 日期和開始時間都必須在臺灣時間的未來（包含同一天的過去時段）。
-    ensure_future_booking_start(booking_date, start_time)
+    ensure_online_booking_window(booking_date, start_time)
 
     # 檢查開始與結束時間
     if start_time >= end_time:
@@ -349,7 +394,7 @@ async def create_booking(
                         )
 
             # 再檢查一次，避免驗證完成後等待交易時，時段已開始。
-            ensure_future_booking_start(booking_date, start_time)
+            ensure_online_booking_window(booking_date, start_time)
 
             # 建立待審核預約
             await cur.execute("""
@@ -389,10 +434,12 @@ async def create_booking(
                     quantity
                 ))
 
+    urgent_marker = "&urgent=1" if hours_until_booking(booking_date, start_time) < REGULAR_BOOKING_HOURS else ""
     return RedirectResponse(
         url=(
             f"/booking/?room_id={room_id}"
             f"&week_date={booking_date.isoformat()}"
+            f"{urgent_marker}"
         ),
         status_code=303
     )
@@ -445,6 +492,11 @@ async def admin_bookings(
         """)
 
         bookings = await cur.fetchall()
+
+    for booking in bookings:
+        booking["is_expired"] = booking["status"] == "pending" and is_booking_start_past(
+            booking["booking_date"], booking["start_time"]
+        )
 
     return templates.TemplateResponse(
         request,
@@ -507,7 +559,7 @@ async def review_booking(
 
             # 鎖定預約，避免重複審核
             await cur.execute("""
-                SELECT id, status
+                SELECT id, status, booking_date, start_time
                 FROM bookings
                 WHERE id = %s
                 FOR UPDATE
@@ -526,6 +578,10 @@ async def review_booking(
                     status_code=409,
                     detail="這筆預約已經審核"
                 )
+
+            # 過期的待審核預約不可再核准；允許退件留紀錄。
+            if action == "approved" and is_booking_start_past(booking["booking_date"], booking["start_time"]):
+                raise HTTPException(status_code=409, detail="這筆申請的開始時間已過，無法核准；請退件或聯絡系辦處理")
 
             # 更新審核狀態及意見
             await cur.execute("""
@@ -758,12 +814,24 @@ async def booking_history(
 
         bookings = await cur.fetchall()
 
+    for booking in bookings:
+        booking["can_cancel"] = can_user_cancel(booking)
+        booking["is_expired"] = booking["status"] == "pending" and is_booking_start_past(
+            booking["booking_date"], booking["start_time"]
+        )
+        booking["office_cancel_only"] = (
+            booking["status"] == "approved"
+            and booking["checked_out_at"] is None
+            and 0 < hours_until_booking(booking["booking_date"], booking["start_time"]) < APPROVED_CANCEL_HOURS
+        )
+
     # 將自己的紀錄傳給 HTML
     return templates.TemplateResponse(
         request,
         "booking/history.html",
         {
             "user": user,
+            "csrf_token": csrf_token(request),
             "bookings": bookings,
             "today": taipei_now().date(),
             "now_time": taipei_now().time(),
@@ -842,7 +910,7 @@ async def update_own_booking(
     except (ValueError, KeyError, TypeError):
         raise HTTPException(status_code=400, detail="預約資料格式不正確")
 
-    ensure_future_booking_start(booking_date, start_time)
+    ensure_online_booking_window(booking_date, start_time)
     if start_time >= end_time:
         raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間")
     if any(q <= 0 for q in quantities.values()):
@@ -906,7 +974,7 @@ async def update_own_booking(
                         raise HTTPException(status_code=409, detail=f"{item['name']} 在此時段剩餘數量不足")
 
             # 交易進行中時段也可能開始，更新前再次驗證。
-            ensure_future_booking_start(booking_date, start_time)
+            ensure_online_booking_window(booking_date, start_time)
 
             # 更新同一筆預約，不重新建立編號，也不改變審核狀態。
             await cur.execute("""
@@ -922,3 +990,51 @@ async def update_own_booking(
                 """, (booking_id, item_id, quantity))
 
     return RedirectResponse(url="/booking/history?updated=1", status_code=303)
+
+
+# =====================================
+# 8. 使用者取消預約：不刪除資料，保留稽核歷史
+# 待審核：開始前可取消；已核准：開始前至少 12 小時可取消。
+# =====================================
+
+@router.post("/{booking_id}/cancel")
+async def cancel_own_booking(
+    booking_id: int,
+    request: Request,
+    conn=Depends(getDB),
+):
+    user = require_login(request)
+    form = await request.form()
+    check_csrf(request, str(form.get("csrf_token", "")))
+
+    async with conn.transaction():
+        async with conn.cursor() as cur:
+            await cur.execute("""
+                SELECT id, user_id, status, booking_date, start_time,
+                       checked_out_at, returned_at
+                FROM bookings
+                WHERE id = %s AND user_id = %s
+                FOR UPDATE
+            """, (booking_id, user["id"]))
+            booking = await cur.fetchone()
+
+            if booking is None:
+                raise HTTPException(status_code=404, detail="找不到這筆預約，或你不是申請人")
+            if booking["status"] not in ("pending", "approved"):
+                raise HTTPException(status_code=409, detail="這筆預約已經退件或取消，不能重複取消")
+            if booking["checked_out_at"] is not None or booking["returned_at"] is not None:
+                raise HTTPException(status_code=409, detail="已借出的預約不能自行取消，請聯絡管理員辦理歸還")
+            if not can_user_cancel(booking):
+                if booking["status"] == "approved":
+                    raise HTTPException(status_code=409, detail="已核准預約須在開始前至少 12 小時取消；時間不足請聯絡系辦")
+                raise HTTPException(status_code=409, detail="這筆預約已經開始，不能自行取消")
+
+            await cur.execute("""
+                UPDATE bookings
+                SET status = 'cancelled'
+                WHERE id = %s
+            """, (booking_id,))
+
+    # 不刪 booking_items；保留歷史明細。因狀態不再是 pending/approved，
+    # 既有的時段衝突與設備預留查詢會自動排除這筆紀錄。
+    return RedirectResponse(url="/booking/history?cancelled=1", status_code=303)

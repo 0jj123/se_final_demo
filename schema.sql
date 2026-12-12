@@ -174,6 +174,19 @@ WHERE code = '管115' AND map_x IS NULL AND map_y IS NULL AND map_floor IS NULL;
 
 COMMIT;
 
+-- ============================================================
+-- 模組二：取消預約狀態
+-- ============================================================
+
+ALTER TABLE bookings
+DROP CONSTRAINT IF EXISTS bookings_status_check;
+
+ALTER TABLE bookings
+ADD CONSTRAINT bookings_status_check
+CHECK (
+    status IN ('pending', 'approved', 'rejected', 'cancelled')
+);
+
 
 -- ============================================================
 -- 模組三：志願排課
