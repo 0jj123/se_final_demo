@@ -17,7 +17,10 @@
 {% set path = request.url.path %}
 <div class="app-shell">
 	<aside class="app-sidebar">
-		<a class="app-brand" href="/">管院空間與排課</a>
+		<a class="app-brand" href="/" aria-label="管院空間與排課－返回首頁">
+            <img class="app-brand-logo" src="/static/images/ncnu-nav-mark.png" alt="" width="36" height="36">
+            <span class="app-brand-text">管院空間與排課</span>
+        </a>
 		<a class="app-nav-link {% if path == '/' %}is-active{% endif %}" href="/">首頁</a>
 
 		{% if current_user and current_user.role == "admin" %}
@@ -39,13 +42,17 @@
 		<a class="app-nav-link {% if path.startswith('/schedule') %}is-active{% endif %}" href="/schedule/">排課</a>
 		{% endif %}
 
-		<div class="app-user">
+		<div class="app-user app-account" aria-label="帳號選項">
 			{% if current_user %}
-			<strong>{{ current_user.username }}</strong>
-			<span>（{{ {'admin': '管理員', 'teacher': '老師', 'user': '一般使用者'}.get(current_user.role, current_user.role) }}）</span><br>
-			<a href="/logout">登出</a>
+			<div class="app-account-identity">
+				<span class="app-account-status" aria-hidden="true"></span>
+				<strong>{{ current_user.username }}</strong>
+				<span class="app-account-role">（{{ {'admin': '管理員', 'teacher': '老師', 'user': '一般使用者'}.get(current_user.role, current_user.role) }}）</span>
+			</div>
+			<a class="app-account-btn app-account-btn--logout" href="/logout" id="logout-confirm-trigger" aria-haspopup="dialog">登出</a>
 			{% else %}
-			<a href="/login">登入</a>｜<a href="/register">註冊</a>
+			<a class="app-account-btn app-account-btn--login {% if path == '/login' %}is-active{% endif %}" href="/login" {% if path == '/login' %}aria-current="page"{% endif %}>登入</a>
+			<a class="app-account-btn app-account-btn--register {% if path == '/register' %}is-active{% endif %}" href="/register" {% if path == '/register' %}aria-current="page"{% endif %}>註冊</a>
 			{% endif %}
 		</div>
 	</aside>
@@ -56,5 +63,61 @@
 	</main>
 </div>
 {% block scripts %}{% endblock %}
+{% if current_user %}
+<dialog class="logout-dialog" id="logout-confirm-dialog" aria-labelledby="logout-dialog-title" aria-describedby="logout-dialog-description">
+  <div class="logout-dialog-body">
+    <h2 id="logout-dialog-title">確認登出帳號</h2>
+    <p id="logout-dialog-description">確定要登出 <strong>{{ current_user.username }}</strong> 嗎？</p>
+    <p class="logout-dialog-note">登出後，若要使用預約或查看個人紀錄，需要重新登入。</p>
+    <p class="logout-dialog-error" id="logout-dialog-error" role="alert" hidden></p>
+    <form action="/logout" method="post" class="logout-dialog-actions" id="logout-confirm-form">
+      <input type="hidden" name="token" id="logout-confirm-token" value="">
+      <button type="button" class="logout-dialog-cancel" id="logout-confirm-cancel">取消</button>
+      <button type="submit" class="logout-dialog-submit" id="logout-confirm-submit" disabled>確認登出</button>
+    </form>
+  </div>
+</dialog>
+<script>
+(() => {
+  const trigger = document.getElementById('logout-confirm-trigger');
+  const dialog = document.getElementById('logout-confirm-dialog');
+  const cancel = document.getElementById('logout-confirm-cancel');
+  const submit = document.getElementById('logout-confirm-submit');
+  const tokenInput = document.getElementById('logout-confirm-token');
+  const errorText = document.getElementById('logout-dialog-error');
+  if (!trigger || !dialog || typeof dialog.showModal !== 'function') return;
+
+  trigger.addEventListener('click', async (event) => {
+    event.preventDefault();
+    submit.disabled = true;
+    tokenInput.value = '';
+    errorText.hidden = true;
+    errorText.textContent = '';
+    dialog.showModal();
+    try {
+      const response = await fetch('/logout/confirm-token', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Accept': 'application/json' }
+      });
+      if (!response.ok) throw new Error('無法取得登出驗證碼');
+      const data = await response.json();
+      if (!data.token) throw new Error('登出驗證碼不存在');
+      tokenInput.value = data.token;
+      submit.disabled = false;
+    } catch (error) {
+      if (!dialog.open) return;
+      errorText.textContent = '暫時無法準備登出，請關閉後重新點擊「登出」。';
+      errorText.hidden = false;
+    }
+  });
+  cancel.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    submit.disabled = true;
+    tokenInput.value = '';
+  });
+})();
+</script>
+{% endif %}
 </body>
 </html>
