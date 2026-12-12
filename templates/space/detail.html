@@ -5,6 +5,7 @@
 {% endblock %}
 
 {% block head %}
+<link rel="stylesheet" href="/static/css/space.css">
 <link
   rel="stylesheet"
   href="https://cdn.jsdelivr.net/npm/pannellum@2.5.7/build/pannellum.css"
@@ -60,7 +61,8 @@
 {% endblock %}
 
 {% block content %}
-<p><a href="/space/">← 返回教室清單</a></p>
+<div class="space-ui">
+<div class="space-nav"><a class="ui-btn" href="/space/">← 返回教室清單</a></div>
 
 <div class="room-detail">
   <section class="room-head no-photo" id="roomHead" data-code="{{ room.code }}">
@@ -133,6 +135,7 @@
       <p class="ui-muted">這間教室尚未提供全景照片。</p>
     {% endif %}
   </section>
+</div>
 </div>
 {% endblock %}
 

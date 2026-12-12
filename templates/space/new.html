@@ -3,6 +3,7 @@
 {% block title %}新增教室{% endblock %}
 
 {% block head %}
+<link rel="stylesheet" href="/static/css/space.css">
 <style>
   #roomForm {
     max-width: 560px;
@@ -25,8 +26,9 @@
 {% endblock %}
 
 {% block content %}
+<div class="space-ui">
 <h2>新增教室</h2>
-<p><a href="/space/admin/rooms">返回教室管理</a></p>
+<div class="space-nav"><a class="ui-btn" href="/space/admin/rooms">← 返回教室管理</a></div>
 
 <form id="roomForm">
   <label>
@@ -64,10 +66,11 @@
     ></textarea>
   </label>
 
-  <button type="submit">新增教室</button>
+  <button class="ui-btn ui-btn-primary" type="submit">新增教室</button>
 </form>
 
 <p id="message" role="status"></p>
+</div>
 {% endblock %}
 
 {% block scripts %}

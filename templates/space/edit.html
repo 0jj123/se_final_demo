@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}修改教室｜{{ room.code }}{% endblock %}
 {% block head %}
+<link rel="stylesheet" href="/static/css/space.css">
 <style>
   #editRoomForm { max-width: 620px; display: grid; gap: 18px; }
   #editRoomForm label { display: grid; gap: 6px; }
@@ -9,8 +10,9 @@
 </style>
 {% endblock %}
 {% block content %}
+<div class="space-ui">
 <h2>修改教室</h2>
-<p><a href="/space/admin/rooms">取消，返回教室管理</a></p>
+<div class="space-nav"><a class="ui-btn" href="/space/admin/rooms">← 取消，返回教室管理</a></div>
 <form id="editRoomForm">
   <label>教室編號
     <input name="code" value="{{ room.code }}" maxlength="20" required>
@@ -31,9 +33,10 @@
     <input name="pano_url" value="{{ room.pano_url or '' }}" maxlength="255" placeholder="https://… 或 /static/panoramas/教室照片.jpg">
   </label>
   <p>清空全景圖片網址後，詳細頁會顯示尚未提供全景照片。</p>
-  <button type="submit">儲存修改</button>
+  <button class="ui-btn ui-btn-primary" type="submit">儲存修改</button>
 </form>
 <p id="message" role="status"></p>
+</div>
 {% endblock %}
 {% block scripts %}
 <script>
