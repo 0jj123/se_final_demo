@@ -31,6 +31,24 @@
   .room-desc { color:#6b7a70; font-size:14px; }
   .room-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:auto; padding-top:14px; }
   .room-actions .ui-btn { flex:1 1 auto; }
+
+  /* 可用時間與容量篩選 */
+  .filter-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin:0 0 14px; }
+  .filter-group { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .filter-group > span { font-size:14px; font-weight:600; color:#4d5e54; }
+  .filter-chip { display:inline-flex; align-items:center; min-height:36px; padding:0 14px; border-radius:999px;
+                 border:1px solid #dbe8e1; background:#fff; color:#183a37; font-size:14px; font-weight:600; text-decoration:none; }
+  .filter-chip:hover { background:#eef6f1; color:#183a37; }
+  .filter-chip.is-active { background:#183a37; border-color:#183a37; color:#fff; }
+
+  /* 教室目前狀態 */
+  .room-status { display:flex; flex-direction:column; gap:4px; margin-top:8px; font-size:13px; }
+  .status-badge { align-self:flex-start; display:inline-flex; align-items:center; gap:6px; padding:4px 10px;
+                  border-radius:999px; font-weight:700; }
+  .status-badge::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
+  .status-free { background:#dff1e6; color:#25704a; }
+  .status-busy { background:#fbe3dc; color:#9c463b; }
+  .status-today { color:#6b7a70; }
 </style>
 {% endblock %}
 
@@ -55,7 +73,31 @@
   <a href="/space/">顯示全部</a>
 </form>
 
-<p class="ui-muted">共找到 {{ rooms | length }} 間教室</p>
+{% macro filter_url(avail_value, cap_value) -%}
+/space/?{% if q %}q={{ q | urlencode }}&{% endif %}{% if avail_value %}avail={{ avail_value }}&{% endif %}{% if cap_value %}min_cap={{ cap_value }}{% endif %}
+{%- endmacro %}
+<div class="filter-bar" aria-label="篩選教室">
+  <div class="filter-group">
+    <span>可用時間</span>
+    <a class="filter-chip{% if not avail %} is-active{% endif %}" href="{{ filter_url('', min_cap) }}">不限</a>
+    {% for key, label in availability_options.items() %}
+      <a class="filter-chip{% if avail == key %} is-active{% endif %}" href="{{ filter_url(key, min_cap) }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  <div class="filter-group">
+    <span>容量</span>
+    <a class="filter-chip{% if not min_cap %} is-active{% endif %}" href="{{ filter_url(avail, '') }}">不限</a>
+    {% for cap in capacity_options %}
+      <a class="filter-chip{% if min_cap == cap %} is-active{% endif %}" href="{{ filter_url(avail, cap) }}">{{ cap }} 人以上</a>
+    {% endfor %}
+  </div>
+</div>
+
+<p class="ui-muted">
+  共找到 {{ rooms | length }} 間教室
+  {%- if avail == "now" %}・{{ now.strftime('%H:%M') }} 沒有上課或借用{% elif avail == "today" %}・今天（{{ now.strftime('%m/%d') }}）沒有任何上課或借用{% endif %}
+  {%- if filtered %}　<a href="/space/">清除篩選</a>{% endif %}
+</p>
 
 <div id="floorPills" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px"></div>
 <div class="room-list">
@@ -68,6 +110,17 @@
     <div class="room-meta">
       <span>樓層：{% if room.floor is none %}未提供{% elif room.floor < 0 %}B{{ -room.floor }}{% else %}{{ room.floor }}F{% endif %}</span>
       <span>容量：{% if room.capacity is not none %}{{ room.capacity }} 人{% else %}未提供{% endif %}</span>
+    </div>
+    <div class="room-status">
+      {% if room.today.busy_now %}
+        <span class="status-badge status-busy">使用中，至 {{ room.today.busy_now.end_time.strftime('%H:%M') }}{% if room.today.busy_now.kind == 'course' %}（{{ room.today.busy_now.label }}）{% endif %}</span>
+      {% else %}
+        <span class="status-badge status-free">現在有空{% if room.today.next_busy %}，至 {{ room.today.next_busy.start_time.strftime('%H:%M') }}{% endif %}</span>
+      {% endif %}
+      <span class="status-today">
+        {%- if room.today.free_today %}今天全天沒有上課或借用
+        {%- else %}今天已登記：{% for s in room.today.slots %}{{ s.start_time.strftime('%H:%M') }}–{{ s.end_time.strftime('%H:%M') }}{% if not loop.last %}、{% endif %}{% endfor %}{% endif -%}
+      </span>
     </div>
     <p class="room-desc">{{ room.description or "暫無說明" }}</p>
     <div class="room-actions">

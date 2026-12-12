@@ -5,7 +5,7 @@ from fastapi.templating import Jinja2Templates
 from psycopg import sql
 from psycopg.errors import UniqueViolation, ForeignKeyViolation
 from urllib.parse import urlsplit, quote
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from db import getDB
 from routes.auth import get_current_user, require_login, csrf_token, check_csrf
@@ -29,6 +29,53 @@ def booking_url(user, room_id: int, week: date | None = None) -> str:
     return "/login?next=" + quote(target, safe="")
 
 
+CAPACITY_OPTIONS = [30, 50, 80, 100]
+AVAILABILITY_OPTIONS = {"now": "現在有空", "today": "今天整天有空"}
+
+
+async def fetch_occupancy(conn, start: date, end: date, room_id: int | None = None):
+    """讀取教室在 start～end 之間已被佔用的時段（只讀）。
+
+    來源有兩個：模組二的預約（待審核、已核准都算佔用）與模組三的排課。
+    回傳依日期、開始時間排序的清單，每筆含 room_id、day、start_time、end_time、
+    kind（approved／pending／course）與 label（課程名稱，預約則為 None）。
+    """
+    params = {"start": start, "end": end, "room_id": room_id}
+    cursor = await conn.execute(
+        """
+        SELECT room_id, booking_date AS day, start_time, end_time,
+               status AS kind, NULL::text AS label
+        FROM bookings
+        WHERE booking_date BETWEEN %(start)s AND %(end)s
+          AND status IN ('pending', 'approved')
+          AND (%(room_id)s::int IS NULL OR room_id = %(room_id)s::int)
+        UNION ALL
+        SELECT s.room_id, s.schedule_date, s.start_time, s.end_time,
+               'course', c.name
+        FROM course_schedules s
+        JOIN courses c ON c.id = s.course_id
+        WHERE s.schedule_date BETWEEN %(start)s AND %(end)s
+          AND (%(room_id)s::int IS NULL OR s.room_id = %(room_id)s::int)
+        ORDER BY day, start_time
+        """,
+        params,
+    )
+    return await cursor.fetchall()
+
+
+def today_status(slots, now: datetime):
+    """依今天的佔用時段，算出教室現在是否有空、使用到幾點。"""
+    current = now.time()
+    busy = [s for s in slots if s["start_time"] <= current < s["end_time"]]
+    upcoming = [s for s in slots if s["start_time"] > current]
+    return {
+        "slots": slots,
+        "busy_now": busy[0] if busy else None,
+        "free_today": not slots,
+        "next_busy": upcoming[0] if upcoming else None,
+    }
+
+
 def add_links(room, user):
     """替教室加上清單與詳細頁共用的按鈕網址。"""
     room = dict(room)
@@ -45,10 +92,14 @@ def add_links(room, user):
 async def index(
     request: Request,
     q: str = "",
+    avail: str = "",
+    min_cap: str = "",
     conn=Depends(getDB),
 ):
-    # q 是使用者輸入的搜尋文字
+    # q 是使用者輸入的搜尋文字；avail、min_cap 是可用時間與容量篩選
     q = q.strip()
+    avail = avail if avail in AVAILABILITY_OPTIONS else ""
+    min_capacity = int(min_cap) if min_cap.isdigit() else None
 
     if q:
         # 使用參數傳入搜尋條件，避免直接拼接 SQL
@@ -78,6 +129,21 @@ async def index(
     user = get_current_user(request)
     rooms = [add_links(room, user) for room in await cursor.fetchall()]
 
+    # 今天各教室的佔用狀況（預約＋排課），用來顯示狀態標籤與篩選
+    now = datetime.now()
+    occupancy = await fetch_occupancy(conn, now.date(), now.date())
+    for room in rooms:
+        room["today"] = today_status(
+            [s for s in occupancy if s["room_id"] == room["id"]], now
+        )
+
+    if min_capacity:
+        rooms = [r for r in rooms if (r["capacity"] or 0) >= min_capacity]
+    if avail == "now":
+        rooms = [r for r in rooms if not r["today"]["busy_now"]]
+    elif avail == "today":
+        rooms = [r for r in rooms if r["today"]["free_today"]]
+
     return templates.TemplateResponse(
         request,
         "space/index.html",
@@ -85,6 +151,12 @@ async def index(
             "user": user,
             "rooms": rooms,
             "q": q,
+            "avail": avail,
+            "min_cap": min_capacity,
+            "capacity_options": CAPACITY_OPTIONS,
+            "availability_options": AVAILABILITY_OPTIONS,
+            "now": now,
+            "filtered": bool(q or avail or min_capacity),
         },
     )
 
@@ -118,22 +190,11 @@ async def detail(
     user = get_current_user(request)
     room = add_links(room, user)
 
-    # 本週借用狀況：只讀取模組二的 bookings 資料表（待審核與已核准都算已被登記）
+    # 本週佔用狀況：讀取模組二的預約與模組三的排課（只讀）
     monday = (week or date.today())
     monday = monday - timedelta(days=monday.weekday())
     sunday = monday + timedelta(days=6)
-    cursor = await conn.execute(
-        """
-        SELECT booking_date, start_time, end_time, status
-        FROM bookings
-        WHERE room_id = %s
-          AND booking_date BETWEEN %s AND %s
-          AND status IN ('pending', 'approved')
-        ORDER BY booking_date, start_time
-        """,
-        (room_id, monday, sunday),
-    )
-    bookings = await cursor.fetchall()
+    bookings = await fetch_occupancy(conn, monday, sunday, room_id)
     week_days = []
     for i in range(7):
         day = monday + timedelta(days=i)
@@ -141,7 +202,7 @@ async def detail(
             "date": day,
             "weekday": WEEKDAY_NAMES[i],
             "is_today": day == date.today(),
-            "slots": [b for b in bookings if b["booking_date"] == day],
+            "slots": [b for b in bookings if b["day"] == day],
         })
 
     return templates.TemplateResponse(

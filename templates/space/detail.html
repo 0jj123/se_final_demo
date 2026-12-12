@@ -40,11 +40,14 @@
   .slot { display:block; margin-bottom:6px; padding:5px 8px; border-radius:10px; font-size:13px; font-weight:600; }
   .slot.approved { background:#f9ddd1; color:#88382f; }
   .slot.pending { background:#f8eccd; color:#6d5410; }
+  .slot.course { background:#e6ddfb; color:#4a3a86; }
+  .slot small { display:block; font-weight:500; }
   .slot-free { font-size:13px; color:#325b47; }
   .legend { display:flex; flex-wrap:wrap; gap:14px; font-size:13px; color:#6b7a70; margin-top:12px; }
   .legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
   .legend .l-approved::before { background:#f9ddd1; }
   .legend .l-pending::before { background:#f8eccd; }
+  .legend .l-course::before { background:#e6ddfb; }
   .legend .l-free::before { background:#f8fbf9; border:1px solid #dbe8e1; }
 
   #panorama { width:100%; height:420px; background:#eee; border-radius:16px; overflow:hidden; }
@@ -88,8 +91,8 @@
   <section class="room-section" aria-labelledby="weekTitle">
     <div class="section-head">
       <div>
-        <h2 id="weekTitle">{% if is_this_week %}本週{% endif %}借用狀況</h2>
-        <p class="ui-muted" style="margin:0">{{ monday.strftime('%m/%d') }}（一）～ {{ sunday.strftime('%m/%d') }}（日），沒有列出時段的時間都可以申請預約。</p>
+        <h2 id="weekTitle">{% if is_this_week %}本週{% endif %}使用狀況</h2>
+        <p class="ui-muted" style="margin:0">{{ monday.strftime('%m/%d') }}（一）～ {{ sunday.strftime('%m/%d') }}（日），含上課與借用；沒有列出時段的時間都可以申請預約。</p>
       </div>
       <div class="week-nav">
         <a class="ui-btn ui-btn-sm" href="/space/{{ room.id }}?week={{ prev_week }}#weekTitle">← 上一週</a>
@@ -103,8 +106,9 @@
       <div class="week-day{% if day.is_today %} is-today{% endif %}">
         <h3>{{ day.weekday }}<small>{{ day.date.strftime('%m/%d') }}{% if day.is_today %}・今天{% endif %}</small></h3>
         {% for slot in day.slots %}
-          <span class="slot {{ slot.status }}" title="{{ '已核准' if slot.status == 'approved' else '待審核' }}">
+          <span class="slot {{ slot.kind }}" title="{{ {'approved': '已核准借用', 'pending': '待審核', 'course': '上課'}[slot.kind] }}">
             {{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}
+            {% if slot.kind == 'course' %}<small>{{ slot.label }}</small>{% endif %}
           </span>
         {% else %}
           <span class="slot-free">全天可預約</span>
@@ -113,6 +117,7 @@
       {% endfor %}
     </div>
     <div class="legend">
+      <span class="l-course">上課</span>
       <span class="l-approved">已核准借用</span>
       <span class="l-pending">待審核（他人已申請）</span>
       <span class="l-free">可預約</span>
