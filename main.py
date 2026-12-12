@@ -6,12 +6,14 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
 from db import lifespan
+from errors import register_error_pages
 from routes.auth import router as authRoute, get_current_user, RefreshUserSessionMiddleware
 from routes.space import router as spaceRoute
 from routes.booking import router as bookingRoute
 from routes.schedule import router as scheduleRoute
 
 app = FastAPI(lifespan=lifespan)
+register_error_pages(app)  # 統一錯誤畫面：頁面顯示友善提示，API 維持 JSON
 # SessionMiddleware 要放在後面加入，才能先讀取 session，再驗證帳號是否仍存在。
 app.add_middleware(RefreshUserSessionMiddleware)
 app.add_middleware(SessionMiddleware, secret_key=os.environ.get("SECRET_KEY", "dev"))
