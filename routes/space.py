@@ -94,12 +94,14 @@ async def index(
     q: str = "",
     avail: str = "",
     min_cap: str = "",
+    floor: str = "",
     conn=Depends(getDB),
 ):
     # q 是使用者輸入的搜尋文字；avail、min_cap 是可用時間與容量篩選
     q = q.strip()
     avail = avail if avail in AVAILABILITY_OPTIONS else ""
     min_capacity = int(min_cap) if min_cap.isdigit() else None
+    floor_value = int(floor) if floor.lstrip("-").isdigit() else None
 
     if q:
         # 使用參數傳入搜尋條件，避免直接拼接 SQL
@@ -110,10 +112,10 @@ async def index(
             SELECT id, code, name, floor, capacity, description,
                    map_x, map_y, map_floor
             FROM rooms
-            WHERE code ILIKE %s OR name ILIKE %s
+            WHERE code ILIKE %s OR name ILIKE %s OR description ILIKE %s
             ORDER BY code
             """,
-            (keyword, keyword),
+            (keyword, keyword, keyword),
         )
     else:
         # 沒有搜尋文字時，列出所有教室
@@ -137,6 +139,10 @@ async def index(
             [s for s in occupancy if s["room_id"] == room["id"]], now
         )
 
+    # 樓層按鈕只列出目前搜尋結果裡有的樓層
+    floor_options = sorted({r["floor"] for r in rooms if r["floor"] is not None})
+    if floor_value is not None:
+        rooms = [r for r in rooms if r["floor"] == floor_value]
     if min_capacity:
         rooms = [r for r in rooms if (r["capacity"] or 0) >= min_capacity]
     if avail == "now":
@@ -153,10 +159,12 @@ async def index(
             "q": q,
             "avail": avail,
             "min_cap": min_capacity,
+            "floor": floor_value,
+            "floor_options": floor_options,
             "capacity_options": CAPACITY_OPTIONS,
             "availability_options": AVAILABILITY_OPTIONS,
             "now": now,
-            "filtered": bool(q or avail or min_capacity),
+            "filtered": bool(q or avail or min_capacity or floor_value is not None),
         },
     )
 

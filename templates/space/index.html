@@ -66,30 +66,38 @@
     type="search"
     name="q"
     value="{{ q }}"
-    placeholder="輸入教室編號或名稱"
+    placeholder="輸入教室編號、名稱或說明"
     aria-label="搜尋教室編號或名稱"
   >
   {% if avail %}<input type="hidden" name="avail" value="{{ avail }}">{% endif %}
   {% if min_cap %}<input type="hidden" name="min_cap" value="{{ min_cap }}">{% endif %}
+  {% if floor is not none %}<input type="hidden" name="floor" value="{{ floor }}">{% endif %}
   <button type="submit">搜尋</button>
 </form>
 
-{% macro filter_url(avail_value, cap_value) -%}
-/space/?{% if q %}q={{ q | urlencode }}&{% endif %}{% if avail_value %}avail={{ avail_value }}&{% endif %}{% if cap_value %}min_cap={{ cap_value }}{% endif %}
+{% macro filter_url(avail_value, cap_value, floor_value) -%}
+/space/?q={{ q | urlencode }}&avail={{ avail_value }}&min_cap={{ cap_value or '' }}&floor={{ floor_value if floor_value is not none else '' }}
 {%- endmacro %}
 <div class="filter-bar" aria-label="篩選教室">
   <div class="filter-group">
+    <span>樓層</span>
+    <a class="filter-chip{% if floor is none %} is-active{% endif %}" href="{{ filter_url(avail, min_cap, none) }}">全部</a>
+    {% for f in floor_options %}
+      <a class="filter-chip{% if floor == f %} is-active{% endif %}" href="{{ filter_url(avail, min_cap, f) }}">{% if f < 0 %}B{{ -f }}{% else %}{{ f }}F{% endif %}</a>
+    {% endfor %}
+  </div>
+  <div class="filter-group">
     <span>可用時間</span>
-    <a class="filter-chip{% if not avail %} is-active{% endif %}" href="{{ filter_url('', min_cap) }}">不限</a>
+    <a class="filter-chip{% if not avail %} is-active{% endif %}" href="{{ filter_url('', min_cap, floor) }}">不限</a>
     {% for key, label in availability_options.items() %}
-      <a class="filter-chip{% if avail == key %} is-active{% endif %}" href="{{ filter_url(key, min_cap) }}">{{ label }}</a>
+      <a class="filter-chip{% if avail == key %} is-active{% endif %}" href="{{ filter_url(key, min_cap, floor) }}">{{ label }}</a>
     {% endfor %}
   </div>
   <div class="filter-group">
     <span>容量</span>
-    <a class="filter-chip{% if not min_cap %} is-active{% endif %}" href="{{ filter_url(avail, '') }}">不限</a>
+    <a class="filter-chip{% if not min_cap %} is-active{% endif %}" href="{{ filter_url(avail, '', floor) }}">不限</a>
     {% for cap in capacity_options %}
-      <a class="filter-chip{% if min_cap == cap %} is-active{% endif %}" href="{{ filter_url(avail, cap) }}">{{ cap }} 人以上</a>
+      <a class="filter-chip{% if min_cap == cap %} is-active{% endif %}" href="{{ filter_url(avail, cap, floor) }}">{{ cap }} 人以上</a>
     {% endfor %}
   </div>
 </div>
@@ -100,7 +108,6 @@
   {%- if filtered %}　<a href="/space/">清除篩選</a>{% endif %}
 </p>
 
-<div id="floorPills" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px"></div>
 <div class="room-list">
   {% for room in rooms %}
   <article class="room-card" data-floor="{{ room.floor if room.floor is not none else '' }}" data-code="{{ room.code }}">
@@ -146,20 +153,6 @@
     img.onerror = () => { box.hidden = true; };
     img.src = info.image;
     box.hidden = false;
-  });
-})();
-(() => {
-  const cards = [...document.querySelectorAll('.room-card')], box = document.getElementById('floorPills');
-  const floors = [...new Set(cards.map(c => c.dataset.floor).filter(Boolean))].sort((a, b) => a - b);
-  ['', ...floors].forEach(f => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'ui-btn' + (f ? '' : ' ui-btn-primary');
-    b.textContent = !f ? '全部樓層' : f < 0 ? `B${-f}` : `${f}F`;
-    b.onclick = () => {
-      cards.forEach(c => c.hidden = Boolean(f) && c.dataset.floor !== f);
-      [...box.children].forEach(x => x.classList.toggle('ui-btn-primary', x === b));
-    };
-    box.append(b);
   });
 })();
 </script>
