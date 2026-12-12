@@ -19,12 +19,37 @@
   <a class="ui-btn" href="/space/map">查看管院平面圖</a>
 </div>
 
+<form class="admin-search" action="/space/admin/rooms" method="get" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="搜尋教室編號、名稱或說明" aria-label="搜尋教室">
+  {% if floor is not none %}<input type="hidden" name="floor" value="{{ floor }}">{% endif %}
+  <button class="ui-btn ui-btn-primary" type="submit">搜尋</button>
+</form>
+
+{% macro admin_url(floor_value) -%}
+/space/admin/rooms?q={{ q | urlencode }}&floor={{ floor_value if floor_value is not none else '' }}
+{%- endmacro %}
+<div class="filter-bar">
+  <div class="filter-group" aria-label="依樓層篩選">
+    <span>樓層</span>
+    <a class="filter-chip{% if floor is none %} is-active{% endif %}" href="{{ admin_url(none) }}">全部</a>
+    {% for f in floor_options %}
+      <a class="filter-chip{% if floor == f %} is-active{% endif %}" href="{{ admin_url(f) }}">{% if f < 0 %}B{{ -f }}{% else %}{{ f }}F{% endif %}</a>
+    {% endfor %}
+  </div>
+</div>
+<p class="ui-muted">
+  共 {{ rooms | length }} 間教室
+  {%- if q or floor is not none %}　<a href="/space/admin/rooms">清除搜尋</a>{% endif %}
+</p>
+
 <div class="ui-table-wrap">
   <table class="ui-table">
     <thead>
       <tr>
         <th>教室</th>
-        <th>類型</th>
+        <th>樓層</th>
+        <th>容量</th>
+        <th>平面圖</th>
         <th>操作</th>
       </tr>
     </thead>
@@ -32,7 +57,9 @@
       {% for room in rooms %}
       <tr>
         <td><strong>{{ room.code }}</strong>｜{{ room.name }}</td>
-        <td>{{ room.description or '一般教室' }}</td>
+        <td>{% if room.floor is none %}—{% elif room.floor < 0 %}B{{ -room.floor }}{% else %}{{ room.floor }}F{% endif %}</td>
+        <td>{% if room.capacity is not none %}{{ room.capacity }} 人{% else %}—{% endif %}</td>
+        <td>{% if room.map_x is not none %}<span class="floor-room-tag is-placed">已標記</span>{% else %}<span class="floor-room-tag is-unplaced">未標記</span>{% endif %}</td>
         <td>
           <div class="admin-table-actions">
             <a class="ui-btn ui-btn-sm" href="/space/{{ room.id }}">查看詳細資訊</a>
@@ -43,7 +70,7 @@
         </td>
       </tr>
       {% else %}
-      <tr><td colspan="3">目前沒有教室資料。</td></tr>
+      <tr><td colspan="5">{% if q or floor is not none %}找不到符合條件的教室。{% else %}目前沒有教室資料。{% endif %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
