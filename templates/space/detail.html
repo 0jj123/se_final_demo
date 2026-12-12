@@ -11,31 +11,50 @@
 >
 
 <style>
-  .room-detail {
-    background: white;
-    padding: 24px;
-    border: 1px solid #ddd;
-    border-radius: 8px;
+  .room-detail { display:grid; gap:20px; }
+  .room-head {
+    display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr); gap:0;
+    background:#fff; border:1px solid #dbe8e1; border-radius:24px; overflow:hidden;
   }
+  .room-head.no-photo { grid-template-columns:1fr; }
+  .room-head-photo { background:#eef3ef; min-height:260px; }
+  .room-head-photo img { width:100%; height:100%; object-fit:cover; display:block; }
+  .room-head-info { padding:28px 30px; display:flex; flex-direction:column; gap:12px; }
+  .room-head-info h1 { margin:0; font:700 28px 'Noto Serif TC', serif; color:#183a37; }
+  .room-facts { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
+  .room-facts li { padding:6px 14px; border-radius:99px; background:#d6ebdf; color:#183a37; font-size:14px; font-weight:600; }
+  .description { white-space:pre-wrap; color:#4d5e54; margin:0; overflow-wrap:anywhere; }
+  .photo-source { font-size:12px; color:#7a887f; margin:0; }
+  .room-head-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:auto; padding-top:6px; }
 
-  .room-detail dt {
-    font-weight: bold;
-    margin-top: 16px;
-  }
+  .room-section { background:#fff; border:1px solid #dbe8e1; border-radius:24px; padding:24px 28px; }
+  .room-section h2 { margin:0 0 6px; font:700 21px 'Noto Serif TC', serif; color:#183a37; }
+  .section-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; }
+  .week-nav { display:flex; flex-wrap:wrap; gap:8px; }
 
-  .room-detail dd {
-    margin: 6px 0 0;
-    overflow-wrap: anywhere;
-  }
+  .week-grid { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:8px; }
+  .week-day { border:1px solid #dbe8e1; border-radius:16px; padding:12px 10px; min-height:110px; background:#f8fbf9; }
+  .week-day.is-today { border-color:#325b47; box-shadow:inset 0 0 0 1px #325b47; }
+  .week-day h3 { margin:0 0 8px; font-size:14px; color:#183a37; }
+  .week-day h3 small { display:block; font-weight:400; color:#6b7a70; }
+  .slot { display:block; margin-bottom:6px; padding:5px 8px; border-radius:10px; font-size:13px; font-weight:600; }
+  .slot.approved { background:#f9ddd1; color:#88382f; }
+  .slot.pending { background:#f8eccd; color:#6d5410; }
+  .slot.course { background:#e6ddfb; color:#4a3a86; }
+  .slot small { display:block; font-weight:500; }
+  .slot-free { font-size:13px; color:#325b47; }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; font-size:13px; color:#6b7a70; margin-top:12px; }
+  .legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  .legend .l-approved::before { background:#f9ddd1; }
+  .legend .l-pending::before { background:#f8eccd; }
+  .legend .l-course::before { background:#e6ddfb; }
+  .legend .l-free::before { background:#f8fbf9; border:1px solid #dbe8e1; }
 
-  .description {
-    white-space: pre-wrap;
-  }
+  #panorama { width:100%; height:420px; background:#eee; border-radius:16px; overflow:hidden; }
 
-  #panorama {
-    width: 100%;
-    height: 400px;
-    background: #eee;
+  @media (max-width: 900px) {
+    .room-head { grid-template-columns:1fr; }
+    .week-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
   }
 </style>
 {% endblock %}
@@ -43,43 +62,99 @@
 {% block content %}
 <p><a href="/space/">← 返回教室清單</a></p>
 
-<article class="room-detail">
-  <h2>{{ room.code }}｜{{ room.name }}</h2>
-  {% if room.floor in [-1, 1, 2, 3, 4, 5] %}
-    <p><a href="/space/map?floor={{ room.floor }}&room={{ room.id }}">查看這間教室的平面圖位置</a></p>
-  {% endif %}
+<div class="room-detail">
+  <section class="room-head no-photo" id="roomHead" data-code="{{ room.code }}">
+    <div class="room-head-photo" id="roomPhoto" hidden>
+      <img alt="{{ room.code }} 教室照片">
+    </div>
+    <div class="room-head-info">
+      <h1>{{ room.code }}｜{{ room.name }}</h1>
+      <ul class="room-facts">
+        <li>樓層 {% if room.floor is none %}未提供{% elif room.floor < 0 %}B{{ -room.floor }}{% else %}{{ room.floor }}F{% endif %}</li>
+        <li>容納 {% if room.capacity is not none %}{{ room.capacity }} 人{% else %}未提供{% endif %}</li>
+        {% if room.pano_url %}<li>有 360° 全景</li>{% endif %}
+      </ul>
+      <p class="description">{{ room.description or "暫無說明" }}</p>
+      <p class="photo-source" id="photoSource" hidden>照片來源：<a target="_blank" rel="noopener">暨大國企系教室空間介紹</a></p>
+      <div class="room-head-actions">
+        <a class="ui-btn ui-btn-primary" href="{{ room.booking_url }}">預約這間教室</a>
+        {% if room.on_map %}
+          <a class="ui-btn" href="{{ room.map_url }}">在平面圖上查看</a>
+        {% elif room.map_url %}
+          <a class="ui-btn" href="{{ room.map_url }}">查看這層平面圖</a>
+        {% endif %}
+        {% if room.pano_url %}<a class="ui-btn" href="#pano">看 360° 全景</a>{% endif %}
+      </div>
+    </div>
+  </section>
 
-  <dl>
-    <dt>樓層</dt>
-    <dd>
-      {{ room.floor if room.floor is not none else "未提供" }}
-    </dd>
+  <section class="room-section" aria-labelledby="weekTitle">
+    <div class="section-head">
+      <div>
+        <h2 id="weekTitle">{% if is_this_week %}本週{% endif %}使用狀況</h2>
+        <p class="ui-muted" style="margin:0">{{ monday.strftime('%m/%d') }}（一）～ {{ sunday.strftime('%m/%d') }}（日），含上課與借用；沒有列出時段的時間都可以申請預約。</p>
+      </div>
+      <div class="week-nav">
+        <a class="ui-btn ui-btn-sm" href="/space/{{ room.id }}?week={{ prev_week }}#weekTitle">← 上一週</a>
+        {% if not is_this_week %}<a class="ui-btn ui-btn-sm" href="/space/{{ room.id }}#weekTitle">回到本週</a>{% endif %}
+        <a class="ui-btn ui-btn-sm" href="/space/{{ room.id }}?week={{ next_week }}#weekTitle">下一週 →</a>
+        <a class="ui-btn ui-btn-sm ui-btn-primary" href="{{ week_booking_url }}">預約這週</a>
+      </div>
+    </div>
+    <div class="week-grid">
+      {% for day in week_days %}
+      <div class="week-day{% if day.is_today %} is-today{% endif %}">
+        <h3>{{ day.weekday }}<small>{{ day.date.strftime('%m/%d') }}{% if day.is_today %}・今天{% endif %}</small></h3>
+        {% for slot in day.slots %}
+          <span class="slot {{ slot.kind }}" title="{{ {'approved': '已核准借用', 'pending': '待審核', 'course': '上課'}[slot.kind] }}">
+            {{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}
+            {% if slot.kind == 'course' %}<small>{{ slot.label }}</small>{% endif %}
+          </span>
+        {% else %}
+          <span class="slot-free">全天可預約</span>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="legend">
+      <span class="l-course">上課</span>
+      <span class="l-approved">已核准借用</span>
+      <span class="l-pending">待審核（他人已申請）</span>
+      <span class="l-free">可預約</span>
+    </div>
+  </section>
 
-    <dt>容納人數</dt>
-    <dd>
-      {% if room.capacity is not none %}
-        {{ room.capacity }} 人
-      {% else %}
-        未提供
-      {% endif %}
-    </dd>
-
-    <dt>教室說明</dt>
-    <dd class="description">{{ room.description or "暫無說明" }}</dd>
-  </dl>
-
-  <h3>360 全景瀏覽</h3>
-
-  {% if room.pano_url %}
-    <p>可使用滑鼠拖曳觀看四周，使用左側按鈕縮放或全螢幕。</p>
-    <div id="panorama"></div>
-  {% else %}
-    <p>這間教室尚未提供全景照片。</p>
-  {% endif %}
-</article>
+  <section class="room-section" id="pano">
+    <h2>360° 全景瀏覽</h2>
+    {% if room.pano_url %}
+      <p class="ui-muted">可使用滑鼠拖曳觀看四周，使用左側按鈕縮放或全螢幕。</p>
+      <div id="panorama"></div>
+    {% else %}
+      <p class="ui-muted">這間教室尚未提供全景照片。</p>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}
 
 {% block scripts %}
+<script src="/static/js/room-photos.js"></script>
+<script>
+  // 教室照片沿用模組二的 room-photos.js（依教室編號對應）
+  (() => {
+    const head = document.getElementById("roomHead");
+    const info = (window.ROOM_PHOTOS || {})[head.dataset.code];
+    if (!info) return;
+    const box = document.getElementById("roomPhoto"), img = box.querySelector("img");
+    const source = document.getElementById("photoSource");
+    // 照片網址失效時，照片與來源說明一起隱藏
+    img.onerror = () => { box.hidden = true; source.hidden = true; head.classList.add("no-photo"); };
+    img.src = info.image;
+    box.hidden = false;
+    head.classList.remove("no-photo");
+    source.querySelector("a").href = info.page;
+    source.hidden = false;
+  })();
+</script>
 {% if room.pano_url %}
 <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.7/build/pannellum.js"></script>
 
