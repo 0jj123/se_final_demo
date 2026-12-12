@@ -69,8 +69,9 @@
     placeholder="輸入教室編號或名稱"
     aria-label="搜尋教室編號或名稱"
   >
+  {% if avail %}<input type="hidden" name="avail" value="{{ avail }}">{% endif %}
+  {% if min_cap %}<input type="hidden" name="min_cap" value="{{ min_cap }}">{% endif %}
   <button type="submit">搜尋</button>
-  <a href="/space/">顯示全部</a>
 </form>
 
 {% macro filter_url(avail_value, cap_value) -%}
