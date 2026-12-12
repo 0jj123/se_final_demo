@@ -233,19 +233,32 @@ async def detail(
 @router.get("/admin/rooms")
 async def admin_rooms(
     request: Request,
+    q: str = "",
+    floor: str = "",
     conn=Depends(getDB),
 ):
     # 後端檢查：只有管理員可以使用
     user = require_login(request, roles=("admin",))
 
+    # q：搜尋教室編號、名稱、說明；floor：只看某一層（-1 代表 B1）
+    q = q.strip()
+    floor_value = int(floor) if floor.lstrip("-").isdigit() else None
+
     cursor = await conn.execute(
         """
-        SELECT id, code, name, floor, capacity
+        SELECT id, code, name, floor, capacity, map_x, map_y, map_floor
         FROM rooms
+        WHERE (%(q)s = '' OR code ILIKE %(kw)s OR name ILIKE %(kw)s OR description ILIKE %(kw)s)
         ORDER BY code
-        """
+        """,
+        {"q": q, "kw": f"%{q}%"},
     )
     rooms = await cursor.fetchall()
+
+    # 樓層按鈕只列出目前搜尋結果裡有的樓層
+    floor_options = sorted({r["floor"] for r in rooms if r["floor"] is not None})
+    if floor_value is not None:
+        rooms = [r for r in rooms if r["floor"] == floor_value]
 
     return templates.TemplateResponse(
         request,
@@ -253,9 +266,13 @@ async def admin_rooms(
         {
             "user": user,
             "rooms": rooms,
+            "q": q,
+            "floor": floor_value,
+            "floor_options": floor_options,
             "notice": request.session.pop("room_notice", None),
         },
     )
+
 
 # 新增教室時接受的資料格式
 class RoomCreate(BaseModel):
