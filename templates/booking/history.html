@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}我的借用紀錄｜管院空間與排課系統{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=8">
+<link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=12">
 <style>
   /* 借用紀錄：把導覽頁籤放進蜜桃色標題框，和「教室預約」頁一致。 */
   .ag-page.ag-history .booking-hero-with-nav {
@@ -64,6 +64,9 @@
     </div>
   </header>
   <section class="ag-section ag-history-section">
+    {% if request.query_params.get('updated') == '1' %}
+    <div class="bk-history-note" role="status">✓ 預約內容已更新，仍會依原本流程等待管理員審核。</div>
+    {% endif %}
     <div class="ag-section-title-row"><div><span class="ag-section-overline">01 / YOUR HISTORY</span><h2>申請紀錄</h2></div><a class="ag-text-link" href="/booking/">返回預約首頁 ↗</a></div>
     {% if bookings %}
     <div class="ag-table-scroll"><table class="ag-data-table ag-history-table">
@@ -86,7 +89,13 @@
             {% else %}<span class="ag-cell-muted">尚未借出</span>{% endif %}
           </td>
           <td class="ag-comment">{{ booking.review_comment or '—' }}</td>
-          <td>{% if booking.status == 'rejected' %}<a class="ag-btn ag-btn-light ag-btn-small" href="/booking/">重新預約 ↗</a>{% else %}<span class="ag-cell-muted">—</span>{% endif %}</td>
+          <td>
+            {% if booking.status == 'pending' and (booking.booking_date > today or (booking.booking_date == today and booking.start_time > now_time)) and not booking.checked_out_at %}
+              <a class="ag-btn ag-btn-small bk-history-edit" href="/booking/{{ booking.id }}/edit">修改預約 ↗</a>
+            {% elif booking.status == 'rejected' %}
+              <a class="ag-btn ag-btn-light ag-btn-small" href="/booking/?room_id={{ booking.room_id }}">重新預約 ↗</a>
+            {% else %}<span class="ag-cell-muted">—</span>{% endif %}
+          </td>
         </tr>
       {% endfor %}
       </tbody></table></div>

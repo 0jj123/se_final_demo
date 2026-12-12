@@ -1,74 +1,7 @@
 {% extends "base.html" %}
 {% block title %}管理員預約管理｜管院空間與排課系統{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=9">
-<style>
-  /* 僅調整管理員預約頁的頁首，不影響其他頁面與預約功能 */
-  .ag-page.ag-admin { background: transparent; }
-  /* 把管理員預約頁與帳號審核表格的邊框、間距統一。 */
-  .ag-page.ag-admin .page-admin-head {
-    margin: 4px 0 22px;
-    padding-bottom: 18px;
-    border-bottom: 1px solid #e1e6e2;
-  }
-  .ag-page.ag-admin .page-admin-label { margin-bottom: 10px; }
-  .ag-page.ag-admin .page-admin-title {
-    font-size: clamp(36px, 5vw, 50px);
-    line-height: 1.18;
-  }
-  /* 舊版 .ag-section 預設頂部 35px 留白；這一頁沒有副標題，不需要。 */
-  .ag-page.ag-admin .ag-admin-section {
-    margin: 0;
-    padding: 0 0 28px;
-    border-top: 0;
-  }
-  .ag-page.ag-admin .ag-table-scroll {
-    border: 1px solid #dce7e0;
-    border-radius: 17px;
-    background: #fff;
-    overflow-x: auto;
-    overflow-y: hidden;
-    box-shadow: 0 3px 16px rgba(25, 59, 44, .035);
-  }
-  .ag-page.ag-admin .ag-data-table {
-    margin: 0;
-  }
-  .ag-page.ag-admin .ag-data-table thead {
-    background: #eaf4ef;
-  }
-  .ag-page.ag-admin .ag-data-table th {
-    padding: 14px 15px;
-    font-size: 12px;
-    color: #4d6958;
-    border-bottom: 1px solid #dce7e0;
-  }
-  .ag-page.ag-admin .ag-data-table td {
-    padding: 16px 15px;
-    background: #fff;
-    border-bottom: 1px solid #edf0ee;
-  }
-  .ag-page.ag-admin .ag-data-table tbody tr:last-child td {
-    border-bottom: 0;
-  }
-  .ag-page.ag-admin .ag-data-table tbody tr:hover td {
-    background: #f7faf8;
-  }
-  .ag-page.ag-admin .ag-data-table th:first-child,
-  .ag-page.ag-admin .ag-data-table td:first-child {
-    padding-left: 17px;
-  }
-  .ag-page.ag-admin .ag-empty-records {
-    border: 1px solid #dce7e0;
-    border-radius: 17px;
-    background: #fff;
-    padding: 35px 22px;
-    text-align: center;
-  }
-  @media (max-width: 640px) {
-    .ag-page.ag-admin .page-admin-head { margin-bottom: 16px; padding-bottom: 15px; }
-    .ag-page.ag-admin .page-admin-title { font-size: 36px; }
-  }
-</style>
+<link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=14">
 {% endblock %}
 {% block content %}
 <div class="ag-page ag-admin">
@@ -79,14 +12,23 @@
   <section class="ag-section ag-admin-section">
     {% if bookings %}
     <div class="ag-table-scroll"><table class="ag-data-table ag-admin-table">
-      <thead><tr><th>編號</th><th>申請人</th><th>教室</th><th>日期與時間</th><th>審核</th><th>借還</th><th>審核意見</th><th>操作</th></tr></thead>
+      <thead><tr><th>編號</th><th>申請人</th><th>教室</th><th>借用物品</th><th>日期與時間</th><th>審核</th><th>借還</th><th>審核意見</th><th>操作</th></tr></thead>
       <tbody>
       {% for booking in bookings %}
         <tr>
           <td class="ag-mono">#{{ booking.id }}</td>
           <td>{{ booking.username }}</td>
           <td><strong>{{ booking.room_code }}</strong><span class="ag-cell-sub">{{ booking.room_name }}</span></td>
-          <td><strong class="ag-mono">{{ booking.booking_date }}</strong><span class="ag-cell-sub ag-mono">{{ booking.start_time.strftime('%H:%M') }} – {{ booking.end_time.strftime('%H:%M') }}</span></td>
+          <td class="ag-admin-items-cell">
+            {% if booking.items_summary %}
+              {% for item in booking.items_summary.split('、') %}
+              <span class="ag-admin-item-entry">{{ item.strip() }}</span>
+              {% endfor %}
+            {% else %}
+              <span class="ag-cell-muted">無</span>
+            {% endif %}
+          </td>
+          <td><strong class="ag-mono">{{ booking.booking_date }} {{ ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'][booking.booking_date.weekday()] }}</strong><span class="ag-cell-sub ag-mono">{{ booking.start_time.strftime('%H:%M') }} – {{ booking.end_time.strftime('%H:%M') }}</span></td>
           <td>
             {% if booking.status == 'pending' %}<span class="ag-status ag-status-pending">待審核</span>
             {% elif booking.status == 'approved' %}<span class="ag-status ag-status-approved">已核准</span>
@@ -100,7 +42,7 @@
           <td class="ag-comment">{{ booking.review_comment or '—' }}</td>
           <td class="ag-action-cell">
             {% if booking.status == 'pending' %}
-            <form action="/booking/admin/review" method="post" onsubmit="return confirmReviewAction(event, {{ booking.id }});">
+            <form action="/booking/admin/review" method="post" data-admin-confirm="review" data-booking-id="{{ booking.id }}" data-booking-user="{{ booking.username }}" data-booking-room="{{ booking.room_code }} — {{ booking.room_name }}" data-booking-datetime="{{ booking.booking_date }}　{{ booking.start_time.strftime('%H:%M') }}–{{ booking.end_time.strftime('%H:%M') }}" data-booking-items="{{ booking.items_summary or '無' }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <input type="hidden" name="booking_id" value="{{ booking.id }}">
               <textarea name="review_comment" rows="2" maxlength="1000" placeholder="填寫審核意見（選填）" aria-label="第 {{ booking.id }} 筆預約審核意見"></textarea>
@@ -108,11 +50,11 @@
             </form>
             {% elif booking.status == 'approved' %}
               {% if not booking.checked_out_at %}
-              <form action="/booking/admin/checkout" method="post" onsubmit="return confirm('確定要將第 {{ booking.id }} 筆預約標記為已借出嗎？');">
+              <form action="/booking/admin/checkout" method="post" data-admin-confirm="checkout" data-booking-id="{{ booking.id }}" data-booking-user="{{ booking.username }}" data-booking-room="{{ booking.room_code }} — {{ booking.room_name }}" data-booking-datetime="{{ booking.booking_date }}　{{ booking.start_time.strftime('%H:%M') }}–{{ booking.end_time.strftime('%H:%M') }}" data-booking-items="{{ booking.items_summary or '無' }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="booking_id" value="{{ booking.id }}"><button class="ag-btn ag-btn-dark ag-btn-small" type="submit">確認借出</button>
               </form>
               {% elif not booking.returned_at %}
-              <form action="/booking/admin/return" method="post" onsubmit="return confirm('確定要將第 {{ booking.id }} 筆預約標記為已歸還嗎？');">
+              <form action="/booking/admin/return" method="post" data-admin-confirm="return" data-booking-id="{{ booking.id }}" data-booking-user="{{ booking.username }}" data-booking-room="{{ booking.room_code }} — {{ booking.room_name }}" data-booking-datetime="{{ booking.booking_date }}　{{ booking.start_time.strftime('%H:%M') }}–{{ booking.end_time.strftime('%H:%M') }}" data-booking-items="{{ booking.items_summary or '無' }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="booking_id" value="{{ booking.id }}"><button class="ag-btn ag-btn-dark ag-btn-small" type="submit">確認歸還</button>
               </form>
               {% else %}<span class="ag-cell-muted">已完成歸還</span>{% endif %}
@@ -123,13 +65,94 @@
       </tbody></table></div>
     {% else %}<div class="ag-empty-records">目前尚無預約申請紀錄。</div>{% endif %}
   </section>
+  <!-- 預約審核、借出、歸還共用確認視窗；不使用瀏覽器原生 confirm() -->
+  <dialog id="adminBookingConfirm" class="ag-admin-confirm-dialog" aria-labelledby="adminBookingTitle" aria-describedby="adminBookingDescription">
+    <div class="ag-admin-confirm-inner">
+      <div class="ag-admin-confirm-top">
+        <span class="ag-admin-confirm-eyebrow">BOOKING / CONFIRMATION</span>
+        <button type="button" class="ag-admin-confirm-x" data-admin-cancel aria-label="關閉確認視窗">×</button>
+      </div>
+      <div id="adminBookingIcon" class="ag-admin-confirm-symbol" aria-hidden="true">✓</div>
+      <h2 id="adminBookingTitle">確認這筆操作？</h2>
+      <p id="adminBookingDescription" class="ag-admin-confirm-message"></p>
+      <div class="ag-admin-confirm-info" aria-label="預約資料">
+        <div><span>申請編號</span><strong id="adminBookingId"></strong></div>
+        <div><span>申請人</span><strong id="adminBookingUser"></strong></div>
+        <div><span>教室</span><strong id="adminBookingRoom"></strong></div>
+        <div><span>日期與時間</span><strong id="adminBookingDatetime"></strong></div>
+        <div><span>借用物品</span><strong id="adminBookingItems"></strong></div>
+      </div>
+      <div id="adminBookingHint" class="ag-admin-confirm-hint"></div>
+      <div class="ag-admin-confirm-actions">
+        <button type="button" class="ag-admin-confirm-secondary" data-admin-cancel>返回檢查</button>
+        <button type="button" id="adminBookingApply" class="ag-admin-confirm-primary">確認操作</button>
+      </div>
+    </div>
+  </dialog>
 </div>
 <script>
-function confirmReviewAction(event, bookingId) {
-    const action = event.submitter ? event.submitter.value : '';
-    if (action === 'approved') return confirm('確定要核准第 ' + bookingId + ' 筆預約嗎？');
-    if (action === 'rejected') return confirm('確定要退件第 ' + bookingId + ' 筆預約嗎？');
-    return false;
-}
+(() => {
+  const dialog = document.getElementById('adminBookingConfirm');
+  if (!dialog) return;
+  const title = document.getElementById('adminBookingTitle');
+  const description = document.getElementById('adminBookingDescription');
+  const icon = document.getElementById('adminBookingIcon');
+  const hint = document.getElementById('adminBookingHint');
+  const confirmButton = document.getElementById('adminBookingApply');
+  const modes = {
+    approved: {title:'核准這筆預約？', description:'確認後這筆申請將變成「已核准」，供後續借出作業使用。', hint:'請先確認教室、時間，以及需要填寫的審核意見。', button:'確認核准', icon:'✓', danger:false},
+    rejected: {title:'確定要退件嗎？', description:'這筆申請將變成「已退件」，申請人需重新提出預約。', hint:'退件前請確認原因；若有需要，可以在表格中填寫審核意見。', button:'確認退件', icon:'!', danger:true},
+    checkout: {title:'確認已經借出了嗎？', description:'此操作會將這筆預約標記為「已借出」。', hint:'請先確認現場確實已完成借出。', button:'確認借出', icon:'↗', danger:false},
+    return: {title:'確認物品已歸還？', description:'此操作會記錄這筆預約的歸還狀態。', hint:'請先核對借出的物品均已歸還，再完成登記。', button:'確認歸還', icon:'✓', danger:false}
+  };
+  const withWeekday = value => {
+    const match = (value || '').match(/\d{4}-\d{2}-\d{2}/);
+    if (!match) return value || '';
+    const [year, month, day] = match[0].split('-').map(Number);
+    const weekdays = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+    const weekday = weekdays[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+    return value.replace(match[0], match[0] + ' ' + weekday);
+  };
+  let pending = null;
+  let approvedForm = null;
+  document.querySelectorAll('.ag-admin form[data-admin-confirm]').forEach(form => {
+    form.addEventListener('submit', event => {
+      if (approvedForm === form) {
+        approvedForm = null;
+        return; // 原生表單送出：保留 review 的 action=approved/rejected 與 csrf_token
+      }
+      event.preventDefault();
+      const submitter = event.submitter || form.querySelector('button[type="submit"]');
+      const modeName = form.dataset.adminConfirm === 'review' ? submitter?.value : form.dataset.adminConfirm;
+      const mode = modes[modeName];
+      if (!mode || !submitter) return;
+      pending = {form, submitter};
+      title.textContent = mode.title;
+      description.textContent = mode.description;
+      hint.textContent = mode.hint;
+      icon.textContent = mode.icon;
+      confirmButton.textContent = mode.button;
+      dialog.classList.toggle('is-danger', mode.danger);
+      document.getElementById('adminBookingId').textContent = '#' + form.dataset.bookingId;
+      document.getElementById('adminBookingUser').textContent = form.dataset.bookingUser;
+      document.getElementById('adminBookingRoom').textContent = form.dataset.bookingRoom;
+      document.getElementById('adminBookingDatetime').textContent = withWeekday(form.dataset.bookingDatetime);
+      document.getElementById('adminBookingItems').textContent = form.dataset.bookingItems || '無';
+      dialog.showModal();
+    });
+  });
+  dialog.querySelectorAll('[data-admin-cancel]').forEach(button => button.addEventListener('click', () => dialog.close()));
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => { pending = null; });
+  confirmButton.addEventListener('click', () => {
+    if (!pending) return;
+    const {form, submitter} = pending;
+    pending = null;
+    dialog.close();
+    approvedForm = form;
+    form.requestSubmit(submitter); // 使用原來按鈕的名稱與值；讓原本的後端與 CSRF 驗證照常執行
+    approvedForm = null; // 若瀏覽器驗證阻止送出，下次仍須再次確認
+  });
+})();
 </script>
 {% endblock %}
