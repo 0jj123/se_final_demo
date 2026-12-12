@@ -30,9 +30,11 @@
           </td>
           <td><strong class="ag-mono">{{ booking.booking_date }} {{ ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'][booking.booking_date.weekday()] }}</strong><span class="ag-cell-sub ag-mono">{{ booking.start_time.strftime('%H:%M') }} – {{ booking.end_time.strftime('%H:%M') }}</span></td>
           <td>
-            {% if booking.status == 'pending' %}<span class="ag-status ag-status-pending">待審核</span>
+            {% if booking.is_expired %}<span class="ag-status bk-status-expired">已逾期</span>
+            {% elif booking.status == 'pending' %}<span class="ag-status ag-status-pending">待審核</span>
             {% elif booking.status == 'approved' %}<span class="ag-status ag-status-approved">已核准</span>
-            {% elif booking.status == 'rejected' %}<span class="ag-status ag-status-rejected">已退件</span>{% endif %}
+            {% elif booking.status == 'rejected' %}<span class="ag-status ag-status-rejected">已退件</span>
+            {% elif booking.status == 'cancelled' %}<span class="ag-status bk-status-cancelled">已取消</span>{% endif %}
           </td>
           <td>
             {% if booking.returned_at %}<span class="ag-status ag-status-returned">已歸還</span><span class="ag-cell-sub ag-mono">{{ booking.returned_at.strftime('%Y-%m-%d %H:%M') }}</span>
@@ -41,7 +43,8 @@
           </td>
           <td class="ag-comment">{{ booking.review_comment or '—' }}</td>
           <td class="ag-action-cell">
-            {% if booking.status == 'pending' %}
+            {% if booking.is_expired %}<span class="ag-cell-muted">已逾期，不可核准</span>
+            {% elif booking.status == 'pending' %}
             <form action="/booking/admin/review" method="post" data-admin-confirm="review" data-booking-id="{{ booking.id }}" data-booking-user="{{ booking.username }}" data-booking-room="{{ booking.room_code }} — {{ booking.room_name }}" data-booking-datetime="{{ booking.booking_date }}　{{ booking.start_time.strftime('%H:%M') }}–{{ booking.end_time.strftime('%H:%M') }}" data-booking-items="{{ booking.items_summary or '無' }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <input type="hidden" name="booking_id" value="{{ booking.id }}">
@@ -58,6 +61,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="booking_id" value="{{ booking.id }}"><button class="ag-btn ag-btn-dark ag-btn-small" type="submit">確認歸還</button>
               </form>
               {% else %}<span class="ag-cell-muted">已完成歸還</span>{% endif %}
+            {% elif booking.status == 'cancelled' %}<span class="ag-cell-muted">申請人已取消</span>
             {% else %}<span class="ag-cell-muted">已退件</span>{% endif %}
           </td>
         </tr>

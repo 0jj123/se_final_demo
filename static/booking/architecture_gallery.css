@@ -1079,3 +1079,28 @@ transition:none!important;scroll-behavior:auto!important;
   }
   .ag-page.ag-admin .ag-admin-table tbody td:nth-child(9) { grid-column: 1; }
 }
+
+
+/* 模組二 / 預約政策、取消預約：只作用於 Booking 頁面 */
+.ag-page .bk-booking-policy { margin: 12px 0 18px; padding: 13px 17px; border:1px solid #e3e9e4; border-left: 3px solid #183a37; border-radius: 12px; background:#f6f9f6; color:#183a37; }
+.ag-page .bk-booking-policy strong { display:block; margin-bottom:4px; font-size:14px; }
+.ag-page .bk-booking-policy p { margin:0; font-size:13px; line-height:1.8; color:#52665e; }
+.ag-page .bk-policy-small { margin: 10px 0 18px; color:#59685f; line-height:1.7; font-size:13px; }
+.ag-page .bk-status-cancelled { background:#edf0ee; color:#4b5d55; border:1px solid #cbd5ce; }
+.ag-page .bk-status-expired { background:#fff1e8; color:#a85c35; border:1px solid #e5c7b3; }
+.ag-page .bk-history-actions { vertical-align:middle; }
+.ag-page .bk-history-actions .ag-btn { margin:3px 3px 3px 0; }
+.ag-page .bk-cancel-form { display:inline-block; margin:0; }
+.ag-page .bk-cancel-trigger { color:#963e34; border-color:#dbbbb5; background:#fff9f6; cursor:pointer; }
+.ag-page .bk-cancel-trigger:hover { background:#fbe9e3; }
+.ag-page .bk-office-cancel { display:block; color:#8b5b45; font-size:12px; line-height:1.6; margin-top:4px; }
+.ag-page .bk-cancel-dialog { border:0; border-radius:22px; padding:0; max-width:min(92vw,520px); width:100%; color:#21372e; box-shadow:0 22px 75px rgba(18,39,29,.22); }
+.ag-page .bk-cancel-dialog::backdrop { background:rgba(18,39,29,.52); backdrop-filter:blur(2px); }
+.ag-page .bk-cancel-panel { padding:clamp(24px,4vw,36px); }
+.ag-page .bk-cancel-eyebrow { letter-spacing:.13em; font-size:11px; font-weight:700; color:#62766e; }
+.ag-page .bk-cancel-panel h2 { margin:14px 0 12px; font-family:inherit; font-size:clamp(21px,2.5vw,27px); color:#183a37; }
+.ag-page .bk-cancel-panel p { margin:0; line-height:1.85; color:#53655d; }
+.ag-page .bk-cancel-detail { margin:19px 0 24px; background:#f4f7f4; border:1px solid #e5e9e5; border-radius:12px; padding:14px; color:#294438; font-weight:600; line-height:1.8; }
+.ag-page .bk-cancel-buttons { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; }
+.ag-page .bk-urgent-notice {display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; margin:12px 0 18px; padding:16px 22px; border-radius:15px; border:1px solid #dfc7ad; background:#fff7ec; color:#5c4232; line-height:1.7;}
+.ag-page .bk-urgent-notice strong {color:#9b6132;}

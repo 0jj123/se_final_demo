@@ -66,7 +66,10 @@
   <section class="ag-section ag-history-section">
     {% if request.query_params.get('updated') == '1' %}
     <div class="bk-history-note" role="status">✓ 預約內容已更新，仍會依原本流程等待管理員審核。</div>
+    {% elif request.query_params.get('cancelled') == '1' %}
+    <div class="bk-history-note" role="status">✓ 預約已取消，教室時段及物品數量已釋放，紀錄仍會保留。</div>
     {% endif %}
+    <p class="bk-policy-small">待審核：開始前可取消；已核准：至少提前 12 小時可自行取消。時間不足請洽系辦處理。</p>
     <div class="ag-section-title-row"><div><span class="ag-section-overline">01 / YOUR HISTORY</span><h2>申請紀錄</h2></div><a class="ag-text-link" href="/booking/">返回預約首頁 ↗</a></div>
     {% if bookings %}
     <div class="ag-table-scroll"><table class="ag-data-table ag-history-table">
@@ -76,12 +79,14 @@
         <tr>
           <td class="ag-mono">#{{ booking.id }}</td>
           <td><strong>{{ booking.room_code }}</strong><span class="ag-cell-sub">{{ booking.room_name }}</span></td>
-          <td><strong class="ag-mono">{{ booking.booking_date }}</strong><span class="ag-cell-sub ag-mono">{{ booking.start_time.strftime('%H:%M') }} – {{ booking.end_time.strftime('%H:%M') }}</span></td>
+          <td><strong class="ag-mono">{{ booking.booking_date }} {{ ['星期一','星期二','星期三','星期四','星期五','星期六','星期日'][booking.booking_date.weekday()] }}</strong><span class="ag-cell-sub ag-mono">{{ booking.start_time.strftime('%H:%M') }} – {{ booking.end_time.strftime('%H:%M') }}</span></td>
           <td>{{ booking.items_summary or '無額外物品' }}</td>
           <td>
-            {% if booking.status == 'pending' %}<span class="ag-status ag-status-pending">待審核</span>
+            {% if booking.is_expired %}<span class="ag-status bk-status-expired">已逾期</span>
+            {% elif booking.status == 'pending' %}<span class="ag-status ag-status-pending">待審核</span>
             {% elif booking.status == 'approved' %}<span class="ag-status ag-status-approved">已核准</span>
-            {% elif booking.status == 'rejected' %}<span class="ag-status ag-status-rejected">已退件</span>{% endif %}
+            {% elif booking.status == 'rejected' %}<span class="ag-status ag-status-rejected">已退件</span>
+            {% elif booking.status == 'cancelled' %}<span class="ag-status bk-status-cancelled">已取消</span>{% endif %}
           </td>
           <td>
             {% if booking.returned_at %}<span class="ag-status ag-status-returned">已歸還</span><span class="ag-cell-sub ag-mono">{{ booking.returned_at.strftime('%Y-%m-%d %H:%M') }}</span>
@@ -89,17 +94,72 @@
             {% else %}<span class="ag-cell-muted">尚未借出</span>{% endif %}
           </td>
           <td class="ag-comment">{{ booking.review_comment or '—' }}</td>
-          <td>
-            {% if booking.status == 'pending' and (booking.booking_date > today or (booking.booking_date == today and booking.start_time > now_time)) and not booking.checked_out_at %}
+          <td class="bk-history-actions">
+            {% if booking.status == 'pending' and not booking.is_expired and not booking.checked_out_at %}
               <a class="ag-btn ag-btn-small bk-history-edit" href="/booking/{{ booking.id }}/edit">修改預約 ↗</a>
-            {% elif booking.status == 'rejected' %}
+            {% elif booking.status in ('rejected', 'cancelled') %}
               <a class="ag-btn ag-btn-light ag-btn-small" href="/booking/?room_id={{ booking.room_id }}">重新預約 ↗</a>
-            {% else %}<span class="ag-cell-muted">—</span>{% endif %}
+            {% endif %}
+            {% if booking.can_cancel %}
+              <form method="post" action="/booking/{{ booking.id }}/cancel" class="bk-cancel-form"
+                    data-booking-label="#{{ booking.id }}　{{ booking.room_code }}　{{ booking.booking_date }} {{ ['星期一','星期二','星期三','星期四','星期五','星期六','星期日'][booking.booking_date.weekday()] }}　{{ booking.start_time.strftime('%H:%M') }}–{{ booking.end_time.strftime('%H:%M') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="ag-btn ag-btn-light ag-btn-small bk-cancel-trigger">取消預約</button>
+              </form>
+            {% elif booking.office_cancel_only %}
+              <small class="bk-office-cancel">不足 12 小時，請洽系辦取消</small>
+            {% elif booking.is_expired %}
+              <small class="bk-office-cancel">時段已過，無法自行修改</small>
+            {% endif %}
           </td>
         </tr>
       {% endfor %}
       </tbody></table></div>
     {% else %}<div class="ag-empty-records">尚無借用紀錄。<a class="ag-text-link" href="/booking/">探索可預約教室 ↗</a></div>{% endif %}
   </section>
+  <dialog class="bk-cancel-dialog" id="bk-cancel-dialog" aria-labelledby="bk-cancel-heading">
+    <div class="bk-cancel-panel">
+      <span class="bk-cancel-eyebrow">BOOKING / CANCELLATION</span>
+      <h2 id="bk-cancel-heading">確定要取消這筆預約？</h2>
+      <p>取消後會釋放原本的教室時段與借用物品，紀錄仍會保留在「我的借用紀錄」。</p>
+      <div class="bk-cancel-detail" id="bk-cancel-detail"></div>
+      <div class="bk-cancel-buttons">
+        <button type="button" class="ag-btn ag-btn-light" id="bk-cancel-back">先不取消</button>
+        <button type="button" class="ag-btn ag-btn-dark" id="bk-cancel-apply">確認取消</button>
+      </div>
+    </div>
+  </dialog>
 </div>
+<script>
+(() => {
+  const dialog = document.getElementById('bk-cancel-dialog');
+  if (!dialog) return;
+  const back = document.getElementById('bk-cancel-back');
+  const apply = document.getElementById('bk-cancel-apply');
+  const detail = document.getElementById('bk-cancel-detail');
+  let pending = null, confirmed = null;
+  document.querySelectorAll('.bk-cancel-form').forEach(form => {
+    form.addEventListener('submit', event => {
+      if (confirmed === form) { confirmed = null; return; }
+      event.preventDefault();
+      pending = form;
+      detail.textContent = form.dataset.bookingLabel || '';
+      dialog.showModal();
+    });
+  });
+  const close = () => dialog.close();
+  back.addEventListener('click', close);
+  dialog.addEventListener('click', event => { if (event.target === dialog) close(); });
+  dialog.addEventListener('close', () => { pending = null; });
+  apply.addEventListener('click', () => {
+    if (!pending) return;
+    const form = pending;
+    pending = null;
+    confirmed = form;
+    dialog.close();
+    form.requestSubmit();
+    confirmed = null;
+  });
+})();
+</script>
 {% endblock %}
