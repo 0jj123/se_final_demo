@@ -42,3 +42,11 @@
 .floor-room-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
 .section-title { display: flex; align-items: baseline; gap: 10px; margin: 28px 0 4px; font: 700 21px 'Noto Serif TC', serif; color: #183a37; }
 .section-title small { font: 600 14px system-ui, sans-serif; color: #6b7a70; }
+
+/* 教室管理頁：搜尋列 */
+.admin-search { display: flex; gap: 10px; margin: 0 0 14px; }
+.admin-search input[type="search"] {
+  flex: 1; min-height: 44px; padding: 0 20px; font: inherit;
+  border: 1.5px solid #183a37; border-radius: 999px; background: #fff;
+}
+.admin-search input[type="search"]:focus { outline: 3px solid #cfe5d8; outline-offset: 1px; }
