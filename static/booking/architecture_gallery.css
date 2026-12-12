@@ -682,3 +682,400 @@ transition:none!important;scroll-behavior:auto!important;
   background: #eaf5ef;
   color: #183a37 !important;
 }
+
+
+/* --- 預約確認與修改預約：整合原 booking_extras.css，不再需要獨立檔案 --- */
+/* 模組二專用：送出預約確認視窗、待審核預約編輯頁。完全不更動其他模組。 */
+.ag-page .bk-confirm-dialog {
+  width:min(440px,calc(100vw - 32px));max-width:none;max-height:min(90vh,740px);
+  padding:0;border:1px solid #efdfd7;border-radius:22px;overflow:auto;
+  background:#fffcfa;color:#243732;box-shadow:0 24px 75px rgba(24,38,35,.22);
+  font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;
+}
+.ag-page .bk-confirm-dialog::backdrop {background:rgba(23,34,32,.44);backdrop-filter:blur(3px)}
+.ag-page .bk-confirm-main {padding:30px 32px 28px}
+.ag-page .bk-confirm-top {display:flex;align-items:start;justify-content:space-between;gap:10px}
+.ag-page .bk-confirm-eyebrow {display:block;margin-bottom:9px;font-size:11px;font-weight:800;letter-spacing:.19em;color:#b37d65}
+.ag-page .bk-confirm-top h2 {font:600 27px/1.45 "Noto Serif TC","Noto Sans TC",serif;color:#183a37;margin:0}
+.ag-page .bk-confirm-close {display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:#f8eee9;color:#6e5247;font-size:21px;cursor:pointer;flex:none}
+.ag-page .bk-confirm-desc {font-size:14px;line-height:1.75;color:#6d7872;margin:13px 0 19px}
+.ag-page .bk-confirm-list {display:grid;gap:0;padding:4px 18px;background:#f8f3ef;border:1px solid #f1e5df;border-radius:14px}
+.ag-page .bk-confirm-row {display:grid;grid-template-columns:74px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid #e9dcd4;font-size:13px;line-height:1.55}
+.ag-page .bk-confirm-row:last-child {border-bottom:0}
+.ag-page .bk-confirm-row span {color:#807a76}
+.ag-page .bk-confirm-row strong {font-weight:700;color:#263f38;overflow-wrap:anywhere}
+.ag-page .bk-confirm-tip {display:flex;align-items:flex-start;gap:9px;margin-top:18px;padding:11px 13px;border-radius:11px;background:#f1f6f0;color:#536c5b;font-size:12px;line-height:1.6}
+.ag-page .bk-confirm-tip b {font-size:16px;line-height:1.2}
+.ag-page .bk-confirm-actions {display:flex;gap:10px;justify-content:flex-end;margin-top:22px}
+.ag-page .bk-confirm-actions button {min-height:44px;padding:10px 23px;border-radius:999px;font-size:14px;font-weight:700;cursor:pointer}
+.ag-page .bk-confirm-cancel {border:1px solid #d9d9d3;background:#fff;color:#596961}
+.ag-page .bk-confirm-approve {border:1px solid #183a37;background:#183a37;color:#fff;box-shadow:0 5px 11px rgba(24,58,55,.12)}
+.ag-page .bk-confirm-approve:hover {background:#2b534d}
+.ag-page .bk-confirm-dialog button:focus-visible {outline:3px solid #b1c8b6;outline-offset:2px}
+.ag-page .bk-history-note {margin:0 0 18px;padding:13px 18px;border-radius:12px;background:#e7f1eb;border:1px solid #c9ded0;color:#224a38;font-size:14px}
+.ag-page .bk-history-edit {color:#183a37!important;border-color:#c1d5c8!important;background:#edf6ef!important}
+.ag-page .bk-history-edit:hover {background:#deeee2!important}
+.ag-page.bk-edit-page .bk-edit-header {align-items:center;margin-bottom:30px}
+.ag-page.bk-edit-page .bk-edit-header .ag-btn {border-radius:999px}
+.ag-page .bk-edit-panel {max-width:920px;margin:0 auto 45px;padding:35px clamp(20px,4vw,44px);background:#fff;border:1px solid #e8e9e3;border-radius:22px;box-shadow:0 8px 28px rgba(35,51,43,.045)}
+.ag-page .bk-edit-notice {display:flex;gap:15px;align-items:flex-start;margin:0 0 27px;padding:17px 19px;border-radius:15px;background:#f6eee9;color:#6d5d52}
+.ag-page .bk-edit-notice>span {color:#b17f64;font-size:21px}
+.ag-page .bk-edit-notice strong {display:block;font-size:14px;color:#4c564e}
+.ag-page .bk-edit-notice p {margin:4px 0 0;font-size:12px;line-height:1.7}
+.ag-page .bk-edit-form-grid {display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.ag-page .bk-edit-full {grid-column:1 / -1}
+.ag-page .bk-edit-field {display:flex;flex-direction:column;gap:7px}
+.ag-page .bk-edit-field>label {color:#364e42;font-weight:700;font-size:13px}
+.ag-page .bk-edit-field>label span {color:#ba7356}
+.ag-page .bk-edit-field input,.ag-page .bk-edit-field select {min-width:0;width:100%;height:48px;padding:0 14px;border:1px solid #d3dfd4;background:#fbfcfa;border-radius:11px;font-size:14px;color:#253e35}
+.ag-page .bk-edit-field input:focus,.ag-page .bk-edit-field select:focus {outline:2px solid #a1c1a5;outline-offset:1px}
+.ag-page .bk-edit-section-title {margin:32px 0 8px;display:flex;gap:18px;align-items:end;justify-content:space-between}
+.ag-page .bk-edit-section-title h2 {font:600 22px "Noto Serif TC","Noto Sans TC",serif;color:#183a37;margin:6px 0}
+.ag-page .bk-edit-section-title p {font-size:12px;color:#859188;margin:0 0 6px}
+.ag-page .bk-edit-item {display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid #e7eee7;padding:15px 0}
+.ag-page .bk-edit-item>label {display:flex;align-items:center;gap:12px;cursor:pointer;color:#264338}
+.ag-page .bk-edit-item input[type=checkbox] {width:18px;height:18px;accent-color:#183a37}
+.ag-page .bk-edit-item strong {font-size:15px}
+.ag-page .bk-edit-item small {display:block;margin-top:3px;font-size:12px;color:#829184}
+.ag-page .bk-edit-qty {display:flex;gap:10px;align-items:center}
+.ag-page .bk-edit-qty label {color:#7b8a7e;font-size:12px}
+.ag-page .bk-edit-qty input {width:78px;min-height:40px;border-radius:10px;border:1px solid #d4ded6;text-align:center;padding:5px;background:#fff;color:#183a37}
+.ag-page .bk-edit-qty input:disabled {opacity:.48;background:#f3f5f2}
+.ag-page .bk-edit-actions {display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid #e3ebe5;margin-top:28px;padding-top:24px}
+.ag-page .bk-edit-actions>span {font-size:12px;color:#839087}
+.ag-page .bk-edit-actions>div {display:flex;gap:11px}
+.ag-page .bk-edit-actions .ag-btn {border-radius:999px}
+.ag-page .bk-edit-actions button:disabled {opacity:.6;cursor:wait}
+.ag-page .bk-edit-alert {padding:13px 15px;background:#fff1ec;color:#954b3b;border-radius:10px;margin-top:22px;font-size:13px}
+.ag-page .bk-edit-alert[hidden] {display:none!important}
+@media(max-width:620px) {
+  .ag-page .bk-confirm-main {padding:25px 21px}
+  .ag-page .bk-confirm-actions button {flex:1;padding:10px 13px}
+  .ag-page .bk-edit-form-grid {grid-template-columns:1fr}
+  .ag-page .bk-edit-item,.ag-page .bk-edit-actions {align-items:flex-start;flex-direction:column}
+  .ag-page .bk-edit-actions>div {width:100%;justify-content:flex-end}
+  .ag-page .bk-edit-section-title {align-items:flex-start;flex-direction:column;gap:0}
+}
+
+
+/* --- 原管理員預約頁樣式：由原 admin.html 移至既有 CSS 檔 --- */
+/* 僅調整管理員預約頁的頁首，不影響其他頁面與預約功能 */
+   .ag-page.ag-admin {
+    background: transparent;
+    /* 讓管理員預約頁和其他管理頁一樣充分利用畫面寬度 */
+    max-width: 1680px;
+    padding-inline: clamp(12px, 1.25vw, 22px);
+  }
+  /* 把管理員預約頁與帳號審核表格的邊框、間距統一。 */
+  .ag-page.ag-admin .page-admin-head {
+    margin: 4px 0 22px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid #e1e6e2;
+  }
+  .ag-page.ag-admin .page-admin-label { margin-bottom: 10px; }
+  .ag-page.ag-admin .page-admin-title {
+    font-size: clamp(36px, 5vw, 50px);
+    line-height: 1.18;
+  }
+  /* 舊版 .ag-section 預設頂部 35px 留白；這一頁沒有副標題，不需要。 */
+  .ag-page.ag-admin .ag-admin-section {
+    margin: 0;
+    padding: 0 0 28px;
+    border-top: 0;
+  }
+  .ag-page.ag-admin .ag-table-scroll {
+    border: 1px solid #dce7e0;
+    border-radius: 17px;
+    background: #fff;
+    overflow-x: auto;
+    overflow-y: hidden;
+    box-shadow: 0 3px 16px rgba(25, 59, 44, .035);
+  }
+  .ag-page.ag-admin .ag-data-table {
+    margin: 0;
+  }
+  .ag-page.ag-admin .ag-data-table thead {
+    background: #eaf4ef;
+  }
+  .ag-page.ag-admin .ag-data-table th {
+    padding: 14px 15px;
+    font-size: 12px;
+    color: #4d6958;
+    border-bottom: 1px solid #dce7e0;
+  }
+  .ag-page.ag-admin .ag-data-table td {
+    padding: 16px 15px;
+    background: #fff;
+    border-bottom: 1px solid #edf0ee;
+  }
+  .ag-page.ag-admin .ag-data-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .ag-page.ag-admin .ag-data-table tbody tr:hover td {
+    background: #f7faf8;
+  }
+  .ag-page.ag-admin .ag-data-table th:first-child,
+  .ag-page.ag-admin .ag-data-table td:first-child {
+    padding-left: 17px;
+  }
+  .ag-page.ag-admin .ag-empty-records {
+    border: 1px solid #dce7e0;
+    border-radius: 17px;
+    background: #fff;
+    padding: 35px 22px;
+    text-align: center;
+  }
+  @media (max-width: 640px) {
+    .ag-page.ag-admin .page-admin-head { margin-bottom: 16px; padding-bottom: 15px; }
+    .ag-page.ag-admin .page-admin-title { font-size: 36px; }
+  }
+
+/* ========== 管理員預約確認：與全站 Architecture Gallery 風格統一 ========== */
+.ag-page .ag-admin-confirm-dialog {
+  width: min(460px, calc(100vw - 32px)); max-width: none; max-height: min(92vh, 760px);
+  margin: auto; padding: 0; border: 1px solid #e1e8df; border-radius: 24px;
+  background: #fffdf9; color: #1e3630; box-shadow: 0 28px 90px rgba(12, 34, 27, .24);
+  overflow: auto; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+.ag-page .ag-admin-confirm-dialog::backdrop { background: rgba(19, 35, 32, .5); backdrop-filter: blur(4px); }
+.ag-page .ag-admin-confirm-inner { padding: 30px 32px 28px; }
+.ag-page .ag-admin-confirm-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ag-page .ag-admin-confirm-eyebrow { color: #b5826c; font-size: 11px; font-weight: 750; letter-spacing: .14em; }
+.ag-page .ag-admin-confirm-x { width: 34px; height: 34px; border-radius: 50%; border: none; background: #f8eee9; color: #6a6a5e; cursor: pointer; font-size: 22px; line-height: 1; }
+.ag-page .ag-admin-confirm-symbol { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; margin: 15px 0 15px; border-radius: 17px; background: #e9f3ec; color: #183a37; font-size: 26px; font-weight: 700; }
+.ag-page .ag-admin-confirm-dialog h2 { margin: 0; color: #183a37; font: 700 26px/1.45 "Noto Serif TC", "Noto Sans TC", serif; }
+.ag-page .ag-admin-confirm-message { margin: 10px 0 21px; color: #687a70; font-size: 14px; line-height: 1.8; }
+.ag-page .ag-admin-confirm-info { padding: 6px 17px; border: 1px solid #e5eae5; border-radius: 15px; background: #f5f8f4; }
+.ag-page .ag-admin-confirm-info > div { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid #e0e9e0; font-size: 13px; line-height: 1.65; }
+.ag-page .ag-admin-confirm-info > div:last-child { border-bottom: 0; }
+.ag-page .ag-admin-confirm-info span { color: #7b8980; }
+.ag-page .ag-admin-confirm-info strong { color: #29473d; font-weight: 700; overflow-wrap: anywhere; }
+.ag-page .ag-admin-confirm-hint { margin: 17px 0 0; padding-left: 12px; border-left: 3px solid #c5d9c9; color: #63746a; font-size: 12px; line-height: 1.7; }
+.ag-page .ag-admin-confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.ag-page .ag-admin-confirm-actions button { border-radius: 999px; min-height: 45px; padding: 11px 22px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.ag-page .ag-admin-confirm-secondary { background: #fff; color: #53645b; border: 1px solid #d8e0d9; }
+.ag-page .ag-admin-confirm-secondary:hover { background: #f0f5f1; }
+.ag-page .ag-admin-confirm-primary { background: #183a37; color: #fff; border: 1px solid #183a37; }
+.ag-page .ag-admin-confirm-primary:hover { background: #2e5a51; }
+.ag-page .ag-admin-confirm-dialog.is-danger .ag-admin-confirm-symbol { background: #fff0eb; color: #ac5848; }
+.ag-page .ag-admin-confirm-dialog.is-danger .ag-admin-confirm-primary { background: #a64b3d; border-color: #a64b3d; }
+.ag-page .ag-admin-confirm-dialog.is-danger .ag-admin-confirm-primary:hover { background: #8f3f33; }
+.ag-page .ag-admin-confirm-dialog button:focus-visible { outline: 3px solid #92ad9f; outline-offset: 2px; }
+@media (max-width: 540px) {
+  .ag-page .ag-admin-confirm-inner { padding: 24px 20px; }
+  .ag-page .ag-admin-confirm-dialog h2 { font-size: 23px; }
+  .ag-page .ag-admin-confirm-actions button { flex: 1; padding: 10px 12px; }
+  .ag-page .ag-admin-confirm-info > div { grid-template-columns: 72px minmax(0, 1fr); }
+}
+
+
+/* --- 預約錯誤：乾淨的置中提示視窗，與送出前的預約確認視窗風格一致 --- */
+.ag-page .bk-error-dialog {
+  width:min(410px,calc(100vw - 32px));max-width:none;max-height:min(88vh,680px);
+  padding:0;border:1px solid #eaded4;border-radius:24px;overflow:auto;
+  background:#fffdfa;color:#233c33;box-shadow:0 26px 80px rgba(19,42,34,.22);
+  font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;
+}
+.ag-page .bk-error-dialog::backdrop {background:rgba(25,41,36,.48);backdrop-filter:blur(3px)}
+.ag-page .bk-error-content {padding:29px 32px 28px}
+.ag-page .bk-error-top {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ag-page .bk-error-overline {font-size:10px;font-weight:750;letter-spacing:.18em;color:#a48470}
+.ag-page .bk-error-close {display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:#f7f2ed;color:#65716b;font-size:22px;cursor:pointer}
+.ag-page .bk-error-symbol {display:grid;place-items:center;width:52px;height:52px;margin:20px 0 16px;border:1px solid #e8cfb8;border-radius:17px;background:#fbf0e6;color:#a96d47;font-size:26px;font-weight:700}
+.ag-page .bk-error-dialog h2 {margin:0;font:700 25px/1.5 "Noto Serif TC","Noto Sans TC",serif;color:#183a37}
+.ag-page .bk-error-message {margin:10px 0 18px;color:#435c50;font-size:14px;line-height:1.9;overflow-wrap:anywhere}
+.ag-page .bk-error-hint {margin:0;padding:13px 15px;border-radius:12px;background:#f3f6f1;color:#637369;font-size:12px;line-height:1.8}
+.ag-page .bk-error-actions {display:flex;justify-content:flex-end;margin-top:23px}
+.ag-page .bk-error-back {min-height:44px;padding:10px 25px;border:1px solid #183a37;border-radius:999px;background:#183a37;color:white;font-size:14px;font-weight:700;cursor:pointer}
+.ag-page .bk-error-back:hover {background:#2e5a51}
+.ag-page .bk-error-dialog button:focus-visible {outline:3px solid #9bbc9e;outline-offset:2px}
+.ag-page .bk-date-line {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.ag-page .bk-weekday-tag {display:inline;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#183a37;font-size:14px;font-weight:650;white-space:nowrap;line-height:1.5}
+@media (max-width:540px) {
+  .ag-page .bk-error-content {padding:24px 23px}
+  .ag-page .bk-error-dialog h2 {font-size:22px}
+  .ag-page .bk-error-actions .bk-error-back {width:100%}
+}
+
+
+/* 管理員預約表格：借用物品獨立一欄，避免擠在教室名稱下方 */
+.ag-page.ag-admin .ag-admin-table { width: 100%; min-width: 0; table-layout: fixed; }
+.ag-page.ag-admin .ag-admin-items-cell { min-width: 0; max-width: none; overflow-wrap: anywhere; }
+.ag-page.ag-admin .ag-admin-item-entry {
+  display: block;
+  color: #374f42;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.ag-page.ag-admin .ag-admin-item-entry + .ag-admin-item-entry { margin-top: 5px; }
+
+/* ==========================================================
+   管理員預約表格：避免水平捲動，縮短欄間距。
+   只影響 .ag-admin 中的預約列表；窄畫面自動切換兩欄卡片。
+   ========================================================== */
+.ag-page.ag-admin .ag-table-scroll {
+  max-width: 100%;
+  /* 必須真正裁切 table 背景，四角才會呈現完整圓弧 */
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid #d8e4dc;
+  background: #fff;
+  isolation: isolate;
+  box-shadow: 0 6px 24px rgba(25, 55, 43, .045);
+}
+.ag-page.ag-admin .ag-admin-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+/* 欄寬總和 100%，借用物品獨立但不占過多空間。 */
+.ag-page.ag-admin .ag-admin-table th:nth-child(1) { width: 5%; }  /* 編號 */
+.ag-page.ag-admin .ag-admin-table th:nth-child(2) { width: 11%; } /* 申請人 */
+.ag-page.ag-admin .ag-admin-table th:nth-child(3) { width: 10%; } /* 教室 */
+.ag-page.ag-admin .ag-admin-table th:nth-child(4) { width: 9%; }  /* 借用物品 */
+.ag-page.ag-admin .ag-admin-table th:nth-child(5) { width: 17%; } /* 日期與時間 */
+.ag-page.ag-admin .ag-admin-table th:nth-child(6) { width: 8%; }  /* 審核 */
+.ag-page.ag-admin .ag-admin-table th:nth-child(7) { width: 10%; } /* 借還 */
+.ag-page.ag-admin .ag-admin-table th:nth-child(8) { width: 12%; } /* 審核意見 */
+.ag-page.ag-admin .ag-admin-table th:nth-child(9) { width: 18%; } /* 操作 */
+.ag-page.ag-admin .ag-admin-table th,
+.ag-page.ag-admin .ag-admin-table td {
+  padding: 19px 11px;
+  min-width: 0;
+  max-width: none;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  text-align: left;
+}
+.ag-page.ag-admin .ag-admin-table th:first-child,
+.ag-page.ag-admin .ag-admin-table td:first-child { padding-left: 20px; }
+.ag-page.ag-admin .ag-admin-table th:last-child,
+.ag-page.ag-admin .ag-admin-table td:last-child { padding-right: 20px; }
+.ag-page.ag-admin .ag-admin-table .ag-mono,
+.ag-page.ag-admin .ag-admin-table .ag-cell-sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ag-page.ag-admin .ag-admin-table .ag-status {
+  max-width: 100%;
+  padding: 4px 7px;
+  font-size: 12px;
+}
+.ag-page.ag-admin .ag-action-cell { min-width: 0; width: auto; }
+.ag-page.ag-admin .ag-action-cell form { min-width: 0; width: 100%; }
+.ag-page.ag-admin .ag-action-cell textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 55px;
+  padding: 8px 9px;
+  font-size: 12px;
+}
+.ag-page.ag-admin .ag-action-buttons { flex-wrap: wrap; gap: 5px; }
+.ag-page.ag-admin .ag-action-buttons .ag-btn,
+.ag-page.ag-admin .ag-action-cell > form > .ag-btn {
+  max-width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  white-space: normal;
+  line-height: 1.35;
+  text-align: center;
+}
+.ag-page.ag-admin .ag-admin-item-entry { overflow-wrap: anywhere; }
+
+/* 管理員預約頁專用：寬版表格、完整圓角與舒適字級。 */
+.ag-page.ag-admin .ag-admin-table thead th {
+  padding-block: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  background: #eaf4ef;
+}
+.ag-page.ag-admin .ag-admin-table tbody td {
+  padding-block: 22px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.ag-page.ag-admin .ag-admin-table tbody tr:last-child td { border-bottom: 0; }
+.ag-page.ag-admin .ag-admin-table thead th:first-child { border-top-left-radius: 19px; }
+.ag-page.ag-admin .ag-admin-table thead th:last-child { border-top-right-radius: 19px; }
+.ag-page.ag-admin .ag-admin-table .ag-cell-sub { font-size: 12px; line-height: 1.65; margin-top: 7px; }
+.ag-page.ag-admin .ag-admin-table .ag-admin-item-entry { font-size: 13px; }
+.ag-page.ag-admin .ag-action-cell textarea { min-height: 62px; font-size: 13px; }
+.ag-page.ag-admin .ag-action-buttons { gap: 8px; }
+.ag-page.ag-admin .ag-action-cell > form > .ag-btn,
+.ag-page.ag-admin .ag-action-buttons .ag-btn { padding: 9px 13px; }
+@media (min-width: 1181px) and (max-width: 1380px) {
+  .ag-page.ag-admin .ag-admin-table th,
+  .ag-page.ag-admin .ag-admin-table td { padding-inline: 8px; }
+  .ag-page.ag-admin .ag-admin-table th:first-child,
+  .ag-page.ag-admin .ag-admin-table td:first-child { padding-left: 12px; }
+  .ag-page.ag-admin .ag-admin-table th:last-child,
+  .ag-page.ag-admin .ag-admin-table td:last-child { padding-right: 12px; }
+  .ag-page.ag-admin .ag-admin-table tbody td { font-size: 13px; }
+}
+
+/* 螢幕較窄時，不犧牲字體可讀性：每筆資料變成兩欄卡片，全部內容都可看到。 */
+@media (max-width: 1180px) {
+  .ag-page.ag-admin .ag-admin-table,
+  .ag-page.ag-admin .ag-admin-table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .ag-page.ag-admin .ag-admin-table thead { display: none; }
+  .ag-page.ag-admin .ag-admin-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px 18px;
+    margin: 12px;
+    padding: 18px;
+    border: 1px solid #e5ece7;
+    border-radius: 13px;
+    background: #fff;
+  }
+  .ag-page.ag-admin .ag-admin-table tbody td {
+    display: block;
+    width: 100% !important;
+    min-width: 0;
+    padding: 0 !important;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .ag-page.ag-admin .ag-admin-table tbody td::before {
+    display: block;
+    margin-bottom: 3px;
+    color: #718177;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .ag-page.ag-admin .ag-admin-table tbody td:nth-child(1)::before { content: "編號"; }
+  .ag-page.ag-admin .ag-admin-table tbody td:nth-child(2)::before { content: "申請人"; }
+  .ag-page.ag-admin .ag-admin-table tbody td:nth-child(3)::before { content: "教室"; }
+  .ag-page.ag-admin .ag-admin-table tbody td:nth-child(4)::before { content: "借用物品"; }
+  .ag-page.ag-admin .ag-admin-table tbody td:nth-child(5)::before { content: "日期與時間"; }
+  .ag-page.ag-admin .ag-admin-table tbody td:nth-child(6)::before { content: "審核"; }
+  .ag-page.ag-admin .ag-admin-table tbody td:nth-child(7)::before { content: "借還"; }
+  .ag-page.ag-admin .ag-admin-table tbody td:nth-child(8)::before { content: "審核意見"; }
+  .ag-page.ag-admin .ag-admin-table tbody td:nth-child(9) {
+    grid-column: 1 / -1;
+    padding-top: 10px !important;
+    border-top: 1px solid #edf0ee;
+  }
+  .ag-page.ag-admin .ag-admin-table tbody td:nth-child(9)::before { content: "操作"; }
+  .ag-page.ag-admin .ag-action-cell textarea { max-width: 350px; }
+  .ag-page.ag-admin .ag-action-buttons .ag-btn,
+  .ag-page.ag-admin .ag-action-cell > form > .ag-btn { min-width: 90px; }
+}
+@media (max-width: 520px) {
+  .ag-page.ag-admin .ag-admin-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+    margin: 8px;
+    padding: 15px;
+  }
+  .ag-page.ag-admin .ag-admin-table tbody td:nth-child(9) { grid-column: 1; }
+}

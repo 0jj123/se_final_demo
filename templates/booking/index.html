@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}空間與設備預約｜管院空間與排課系統{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=8">
+<link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=14">
 <style>
   /* 把預約功能頁籤放進蜜桃色標題區，其他頁面不受影響。 */
   .ag-page.ag-booking .booking-hero-with-nav {
@@ -163,7 +163,7 @@
         <div class="ag-reserve-block">
           <span class="ag-overline">DATE & TIME</span>
           <div class="ag-field"><label for="booking_room">預約教室</label><input type="text" id="booking_room" value="{{ selected_room.code }} - {{ selected_room.name }}" readonly></div>
-          <div class="ag-field"><label for="booking_date">預約日期 <span class="ag-required">*</span></label><input type="date" id="booking_date" name="booking_date" value="{{ week_date }}" required></div>
+          <div class="ag-field"><label for="booking_date">預約日期 <span class="ag-required">*</span></label><input type="date" id="booking_date" name="booking_date" value="{{ week_date }}" min="{{ today }}" required></div>
           <div class="ag-time-row">
             <div class="ag-field"><label for="start_time">開始時間 <span class="ag-required">*</span></label><input type="time" id="start_time" name="start_time" required></div>
             <div class="ag-field"><label for="end_time">結束時間 <span class="ag-required">*</span></label><input type="time" id="end_time" name="end_time" required></div>
@@ -193,6 +193,45 @@
       <div class="bk-summary" id="bkSummary" aria-live="polite"></div>
       <div class="ag-form-footer"><span>申請送出後，需等待管理員審核。</span><button id="booking-submit-button" class="ag-btn ag-btn-dark ag-btn-wide" type="submit">送出預約申請 <span aria-hidden="true">↗</span></button></div>
     </form>
+    <!-- 模組二：預約錯誤提示採用網站專屬視窗，不再顯示整條警告橫幅。 -->
+    <dialog id="booking-error-dialog" class="bk-error-dialog" aria-labelledby="booking-error-title" aria-describedby="booking-error-message">
+      <div class="bk-error-content">
+        <div class="bk-error-top">
+          <span class="bk-error-overline">RESERVATION NOTICE</span>
+          <button type="button" id="booking-error-close" class="bk-error-close" aria-label="關閉提示視窗">×</button>
+        </div>
+        <div class="bk-error-symbol" aria-hidden="true">!</div>
+        <h2 id="booking-error-title">預約尚未送出</h2>
+        <p id="booking-error-message" class="bk-error-message"></p>
+        <p class="bk-error-hint">你的預約資料尚未送出，可以返回表單重新調整。</p>
+        <div class="bk-error-actions">
+          <button type="button" id="booking-error-back" class="bk-error-back">返回調整 <span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 模組二：客製化確認視窗（取代瀏覽器 window.confirm） -->
+    <dialog id="booking-confirm-dialog" class="bk-confirm-dialog" aria-labelledby="booking-confirm-title" aria-describedby="booking-confirm-desc">
+      <div class="bk-confirm-main">
+        <div class="bk-confirm-top">
+          <div><span class="bk-confirm-eyebrow">BOOKING CONFIRMATION</span><h2 id="booking-confirm-title">確認預約資料</h2></div>
+          <button type="button" class="bk-confirm-close" id="booking-confirm-close" aria-label="關閉確認視窗">×</button>
+        </div>
+        <p class="bk-confirm-desc" id="booking-confirm-desc">送出前再確認一次，避免預約到錯誤的教室或時段。</p>
+        <div class="bk-confirm-list">
+          <div class="bk-confirm-row"><span>預約教室</span><strong id="bk-confirm-room"></strong></div>
+          <div class="bk-confirm-row"><span>預約日期</span><strong id="bk-confirm-date"></strong></div>
+          <div class="bk-confirm-row"><span>使用時間</span><strong id="bk-confirm-time"></strong></div>
+          <div class="bk-confirm-row"><span>借用物品</span><strong id="bk-confirm-items"></strong></div>
+        </div>
+        <div class="bk-confirm-tip"><b>✳</b><span>送出後會先進入待審核狀態，管理員審核前可到「我的借用紀錄」修改內容。</span></div>
+        <div class="bk-confirm-actions">
+          <button type="button" id="booking-confirm-cancel" class="bk-confirm-cancel">返回修改</button>
+          <button type="button" id="booking-confirm-approve" class="bk-confirm-approve">確認送出 ↗</button>
+        </div>
+      </div>
+    </dialog>
+
     {% else %}
     <div class="ag-inline-message">登入後即可申請預約教室和借用設備。 <a href="/login">前往登入 ↗</a></div>
     {% endif %}
@@ -353,10 +392,27 @@
 
     const alertBox = document.getElementById('booking-form-alert');
     const alertText = document.getElementById('booking-form-alert-text');
+    const errorDialog = document.getElementById('booking-error-dialog');
+    const errorMessage = document.getElementById('booking-error-message');
+    const errorTitle = document.getElementById('booking-error-title');
+    const errorBack = document.getElementById('booking-error-back');
+    const errorClose = document.getElementById('booking-error-close');
     const submitButton = document.getElementById('booking-submit-button');
+    let errorReturnFocus = null;
 
-    function showError(message) {
-        alertText.textContent = message; // 使用 textContent，避免把錯誤文字當 HTML 執行。
+    function showError(message, focusField = null) {
+        errorReturnFocus = focusField;
+        // 使用 textContent，避免伺服器回傳的錯誤文字被當成 HTML。
+        if (errorDialog && typeof errorDialog.showModal === 'function') {
+            alertBox.hidden = true;
+            errorTitle.textContent = /時間|時段|日期/.test(message) ? '請重新選擇預約時間' : '預約尚未送出';
+            errorMessage.textContent = message;
+            if (!errorDialog.open) errorDialog.showModal();
+            errorBack.focus();
+            return;
+        }
+        // 若瀏覽器不支援 dialog，才使用原本的頁內提示作為備援。
+        alertText.textContent = message;
         alertBox.hidden = false;
         alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -366,24 +422,107 @@
         alertText.textContent = '';
     }
 
+    if (errorDialog) {
+        const dismissError = () => { if (errorDialog.open) errorDialog.close(); };
+        errorBack.addEventListener('click', dismissError);
+        errorClose.addEventListener('click', dismissError);
+        errorDialog.addEventListener('click', event => {
+            if (event.target === errorDialog) dismissError();
+        });
+        errorDialog.addEventListener('close', () => {
+            if (errorReturnFocus) errorReturnFocus.focus();
+            errorReturnFocus = null;
+        });
+    }
+
+    function fullDateLabel(isoDate) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate || '')) return isoDate || '尚未填寫';
+        const [year, month, day] = isoDate.split('-').map(Number);
+        const weekday = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+        return `${isoDate}（${weekday[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]}）`;
+    }
+
     form.addEventListener('input', hideError);
     form.addEventListener('change', hideError);
+    // 避免保留已開啟的舊日期頁面，仍然選到過去日期。
+    const dateField = form.elements['booking_date'];
+    if (dateField) {
+        const currentDate = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        dateField.min = currentDate;
+    }
+
+    // 從目前表單取得明細，透過 <dialog> 顯示網站風格的確認視窗。
+    function openBookingConfirmation() {
+        const dialog = document.getElementById('booking-confirm-dialog');
+        const approve = document.getElementById('booking-confirm-approve');
+        const cancel = document.getElementById('booking-confirm-cancel');
+        const close = document.getElementById('booking-confirm-close');
+        if (!dialog || !approve || !cancel || !close) return Promise.resolve(false);
+
+        const value = name => form.elements[name] ? form.elements[name].value : '';
+        document.getElementById('bk-confirm-room').textContent = document.getElementById('booking_room').value;
+        document.getElementById('bk-confirm-date').textContent = fullDateLabel(value('booking_date'));
+        document.getElementById('bk-confirm-time').textContent = `${value('start_time')} – ${value('end_time')}`;
+        const items = Array.from(form.querySelectorAll('input[name="item_ids"]:checked')).map(box => {
+            const row = box.closest('.ag-equipment-row');
+            const name = row.querySelector('.ag-equipment-select > span').firstChild.textContent.trim();
+            const quantity = form.elements[`quantity_${box.value}`]?.value || '1';
+            return `${name} × ${quantity}`;
+        });
+        document.getElementById('bk-confirm-items').textContent = items.join('、') || '不借用物品';
+
+        return new Promise(resolve => {
+            let done = false;
+            const finish = confirmed => {
+                if (done) return;
+                done = true;
+                approve.removeEventListener('click', onApprove);
+                cancel.removeEventListener('click', onCancel);
+                close.removeEventListener('click', onCancel);
+                dialog.removeEventListener('cancel', onEscape);
+                dialog.removeEventListener('click', onBackdrop);
+                dialog.close();
+                resolve(confirmed);
+            };
+            const onApprove = () => finish(true);
+            const onCancel = () => finish(false);
+            const onEscape = event => { event.preventDefault(); finish(false); };
+            const onBackdrop = event => { if (event.target === dialog) finish(false); };
+            approve.addEventListener('click', onApprove);
+            cancel.addEventListener('click', onCancel);
+            close.addEventListener('click', onCancel);
+            dialog.addEventListener('cancel', onEscape);
+            dialog.addEventListener('click', onBackdrop);
+            dialog.showModal();
+            cancel.focus();
+        });
+    }
+
 
     form.addEventListener('submit', async function (event) {
         event.preventDefault(); // 不讓瀏覽器跳到 FastAPI 的 JSON 錯誤頁。
         if (submitButton.disabled) return;
         hideError();
 
+        const bookingDate = form.elements['booking_date'].value;
         const startTime = form.elements['start_time'].value;
         const endTime = form.elements['end_time'].value;
+        // 前端提早攔截；後端還會以臺灣時間驗證，防止繞過檢查。
+        const taipeiNow = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString();
+        const today = taipeiNow.slice(0, 10);
+        const currentTime = taipeiNow.slice(11, 16);
+        if (bookingDate && startTime &&
+            (bookingDate < today || (bookingDate === today && startTime <= currentTime))) {
+            showError('這個時段已經開始或過去，請選擇尚未開始的預約時間。', form.elements['start_time']);
+            return;
+        }
         // 時間格式是 HH:MM，字串比較即可判斷先後；後端仍會再次驗證。
         if (startTime && endTime && startTime >= endTime) {
-            showError('結束時間必須晚於開始時間，請重新選擇。');
-            form.elements['end_time'].focus();
+            showError('結束時間必須晚於開始時間，請重新選擇。', form.elements['end_time']);
             return;
         }
 
-        if (!window.confirm('確定要送出這筆預約申請嗎？送出後需等待管理員審核。')) {
+        if (!(await openBookingConfirmation())) {
             return;
         }
 
@@ -471,10 +610,12 @@
             setAll('選好日期與時段後顯示剩餘數量', 'is-waiting');
             return false;
         }
-        const today = new Date();
-        const todayString = [today.getFullYear(), String(today.getMonth()+1).padStart(2,'0'), String(today.getDate()).padStart(2,'0')].join('-');
-        if (dateInput.value < todayString) {
-            setAll('過去日期不能預約', 'is-unavailable');
+        const taipeiNow = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString();
+        const todayString = taipeiNow.slice(0, 10);
+        const currentTime = taipeiNow.slice(11, 16);
+        if (dateInput.value < todayString ||
+            (dateInput.value === todayString && startInput.value <= currentTime)) {
+            setAll('開始時間已過，請改選未來的時段', 'is-unavailable');
             return false;
         }
         if (startInput.value >= endInput.value) {
@@ -554,6 +695,11 @@
   const form = document.getElementById('booking-create-form');
   if (!form) return;
   const val = id => document.getElementById(id).value;
+  const weekdayText = isoDate => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate || '')) return '';
+    const [year, month, day] = isoDate.split('-').map(Number);
+    return ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+  };
   const update = () => {
     const items = [...form.querySelectorAll('input[name="item_ids"]:checked')].map(c => c.closest('label').querySelector('span').firstChild.textContent.trim());
     const ready = val('booking_date') && val('start_time') && val('end_time');
@@ -561,12 +707,25 @@
     box.hidden = false;
     box.replaceChildren(...[['教室', val('booking_room')], ['日期', val('booking_date') || '尚未選擇'], ['時間', ready ? `${val('start_time')}–${val('end_time')}` : '尚未選擇'], ['借用物品', items.join('、') || '無']].map(([label, text]) => {
       const cell = document.createElement('div'), small = document.createElement('small'), strong = document.createElement('strong');
-      small.textContent = label; strong.textContent = text; cell.append(small, strong); return cell;
+      small.textContent = label;
+      strong.textContent = text;
+      if (label === '日期' && weekdayText(val('booking_date'))) {
+        const row = document.createElement('span');
+        const weekday = document.createElement('span');
+        row.className = 'bk-date-line';
+        weekday.className = 'bk-weekday-tag';
+        weekday.textContent = weekdayText(val('booking_date'));
+        row.append(strong, weekday);
+        cell.append(small, row);
+      } else {
+        cell.append(small, strong);
+      }
+      return cell;
     }));
     form.querySelectorAll('.bk-steps li').forEach((li, n) => li.classList.toggle('done', n === 0 || Boolean(ready)));
   };
   form.addEventListener('input', update);
-  const today = new Date().toLocaleDateString('sv-SE');
+  const today = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
   document.querySelectorAll('.bk-pick').forEach(b => { b.hidden = b.dataset.date < today; });
   document.querySelectorAll('.bk-pick').forEach(b => b.addEventListener('click', () => {
     const d = document.getElementById('booking_date');

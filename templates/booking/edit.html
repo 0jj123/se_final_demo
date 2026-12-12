@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}修改預約｜管院空間與排課系統{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=12">
+{% endblock %}
+{% block content %}
+<div class="ag-page bk-edit-page">
+  <header class="ag-page-head bk-edit-header">
+    <div>
+      <span class="ag-section-overline">BOOKING / EDIT REQUEST</span>
+      <h1>修改預約申請</h1>
+      <p>預約編號 #{{ booking.id }} · 審核前可以修改內容，儲存後仍維持「待審核」。</p>
+    </div>
+    <a href="/booking/history" class="ag-btn ag-btn-light">返回借用紀錄</a>
+  </header>
+
+  <section class="bk-edit-panel" aria-label="修改預約表單">
+    <div class="bk-edit-notice"><span aria-hidden="true">✦</span><div><strong>尚未送審完成的預約，可以自行調整。</strong><p>更改教室、日期、時間或物品數量後，系統會重新檢查教室衝突及設備庫存。已核准的預約不能在這裡直接修改，請聯絡管理員。</p></div></div>
+    <form id="booking-edit-form" action="/booking/{{ booking.id }}/edit" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="bk-edit-form-grid">
+        <div class="bk-edit-field bk-edit-full">
+          <label for="edit_room_id">預約教室 <span>*</span></label>
+          <select id="edit_room_id" name="room_id" required>
+            {% for room in rooms %}
+            <option value="{{ room.id }}" {% if room.id == booking.room_id %}selected{% endif %}>{{ room.code }} — {{ room.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="bk-edit-field bk-edit-full">
+          <label for="edit_booking_date">預約日期 <span>*</span></label>
+          <input id="edit_booking_date" name="booking_date" type="date" required min="{{ today }}" value="{{ booking.booking_date.isoformat() }}">
+        </div>
+        <div class="bk-edit-field">
+          <label for="edit_start_time">開始時間 <span>*</span></label>
+          <input id="edit_start_time" name="start_time" type="time" required value="{{ booking.start_time.strftime('%H:%M') }}">
+        </div>
+        <div class="bk-edit-field">
+          <label for="edit_end_time">結束時間 <span>*</span></label>
+          <input id="edit_end_time" name="end_time" type="time" required value="{{ booking.end_time.strftime('%H:%M') }}">
+        </div>
+      </div>
+
+      <div class="bk-edit-section-title"><div><span class="ag-section-overline">OPTIONAL EQUIPMENT</span><h2>借用物品</h2></div><p>不需要的物品可以取消勾選</p></div>
+      <div class="bk-edit-items">
+        {% for item in items %}
+        {% set selected_qty = item_quantities.get(item.id) %}
+        <div class="bk-edit-item">
+          <label for="edit_item_{{ item.id }}"><input id="edit_item_{{ item.id }}" name="item_ids" type="checkbox" value="{{ item.id }}" {% if selected_qty %}checked{% endif %}><span><strong>{{ item.name }}</strong><small>總數量 {{ item.total_quantity }}，實際可借數量將於儲存時確認</small></span></label>
+          <div class="bk-edit-qty"><label for="edit_quantity_{{ item.id }}">數量</label><input id="edit_quantity_{{ item.id }}" name="quantity_{{ item.id }}" type="number" min="1" max="{{ item.total_quantity }}" value="{{ selected_qty or 1 }}" {% if not selected_qty %}disabled{% endif %}></div>
+        </div>
+        {% else %}
+        <p class="bk-edit-empty">目前沒有可借用的物品。</p>
+        {% endfor %}
+      </div>
+
+      <div id="booking-edit-alert" class="bk-edit-alert" role="alert" hidden></div>
+      <footer class="bk-edit-actions"><span>修改內容不會變成新的一筆預約。</span><div><a class="ag-btn ag-btn-light" href="/booking/history">取消修改</a><button type="submit" id="booking-edit-save" class="ag-btn ag-btn-dark">儲存修改 <span aria-hidden="true">↗</span></button></div></footer>
+    </form>
+  </section>
+</div>
+<script>
+(function () {
+  const form = document.getElementById('booking-edit-form');
+  if (!form) return;
+  form.querySelectorAll('.bk-edit-item').forEach(row => {
+    const box = row.querySelector('input[name="item_ids"]');
+    const quantity = row.querySelector('input[type="number"]');
+    if (box && quantity) box.addEventListener('change', () => { quantity.disabled = !box.checked; });
+  });
+  const alertBox = document.getElementById('booking-edit-alert');
+  const save = document.getElementById('booking-edit-save');
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (save.disabled) return;
+    alertBox.hidden = true;
+    const bookingDate = form.elements['booking_date'].value;
+    const startTime = form.elements['start_time'].value;
+    const taipeiNow = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString();
+    if (bookingDate < taipeiNow.slice(0,10) ||
+        (bookingDate === taipeiNow.slice(0,10) && startTime <= taipeiNow.slice(11,16))) {
+      alertBox.textContent = '這個時段已經開始或過去，請選擇尚未開始的預約時間。';
+      alertBox.hidden = false;
+      form.elements['start_time'].focus();
+      return;
+    }
+    if (form.elements['start_time'].value >= form.elements['end_time'].value) {
+      alertBox.textContent = '結束時間必須晚於開始時間。';
+      alertBox.hidden = false;
+      return;
+    }
+    save.disabled = true;
+    try {
+      const response = await fetch(form.action, {method:'POST',body:new FormData(form),credentials:'same-origin',headers:{Accept:'application/json'}});
+      if (!response.ok) {
+        let message = '儲存失敗，請確認內容後再試。';
+        if ((response.headers.get('content-type') || '').includes('application/json')) {
+          const data = await response.json();
+          if (typeof data.detail === 'string') message = data.detail;
+        }
+        throw new Error(message);
+      }
+      if (response.redirected) {
+        const destination = new URL(response.url, location.href);
+        if (destination.origin === location.origin) { location.assign(destination.href); return; }
+      }
+      throw new Error('伺服器沒有回傳預期的結果，請先查看借用紀錄。');
+    } catch (error) {
+      alertBox.textContent = error.message || '目前無法連線，請稍後再試。';
+      alertBox.hidden = false;
+      alertBox.scrollIntoView({behavior:'smooth',block:'center'});
+    } finally { save.disabled = false; }
+  });
+})();
+</script>
+{% endblock %}
