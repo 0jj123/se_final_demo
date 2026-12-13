@@ -18,8 +18,13 @@
     background:#fff; border:1px solid #dbe8e1; border-radius:24px; overflow:hidden;
   }
   .room-head.no-photo { grid-template-columns:1fr; }
-  .room-head-photo { background:#eef3ef; min-height:260px; }
-  .room-head-photo img { width:100%; height:100%; object-fit:cover; display:block; }
+  /* 照片高度跟著右側資訊走，直式、橫式照片都裁切成一樣大小 */
+  .room-head-photo { position:relative; background:#eef3ef; min-height:300px; }
+  .room-head-photo { overflow:hidden; }
+  .room-head-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  /* 直式照片：完整顯示不裁切，兩側留白 */
+  .room-head-photo.is-portrait { background:#fff; }
+  .room-head-photo.is-portrait img { object-fit:contain; }
   .room-head-info { padding:28px 30px; display:flex; flex-direction:column; gap:12px; }
   .room-head-info h1 { margin:0; font:700 28px 'Noto Serif TC', serif; color:#183a37; }
   .room-facts { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
@@ -55,6 +60,7 @@
 
   @media (max-width: 900px) {
     .room-head { grid-template-columns:1fr; }
+    .room-head-photo { min-height:0; aspect-ratio:4 / 3; }
     .week-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
   }
 </style>
@@ -151,6 +157,9 @@
     const source = document.getElementById("photoSource");
     // 照片網址失效時，照片與來源說明一起隱藏
     img.onerror = () => { box.hidden = true; source.hidden = true; head.classList.add("no-photo"); };
+    img.onload = () => {
+      if (img.naturalHeight > img.naturalWidth) box.classList.add("is-portrait");
+    };
     img.src = info.image;
     box.hidden = false;
     head.classList.remove("no-photo");
