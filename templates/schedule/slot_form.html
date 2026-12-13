@@ -57,6 +57,8 @@
   const cell = (tag, text) => { const c = document.createElement(tag); c.textContent = text; box.append(c); return c; };
   const draw = () => {
     const mon = date.value ? new Date(date.value + 'T00:00') : new Date();
+    // 還沒選日期又遇到週六、週日：這週的課已經上完，直接顯示下一週
+    if (!date.value && [0, 6].includes(mon.getDay())) mon.setDate(mon.getDate() + 2);
     mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7);
     const days = [0,1,2,3,4].map(n => { const d = new Date(mon); d.setDate(d.getDate() + n); return d; });
     box.replaceChildren();

@@ -24,6 +24,8 @@
 .space-ui .map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
 .space-ui .map-side { background: #eaf5ef; border-radius: 24px; padding: 22px; position: sticky; top: 16px; }
 .space-ui .map-side img { width: 100%; aspect-ratio: 4 / 3; height: auto; object-fit: cover; border-radius: 16px; display: block; margin-bottom: 14px; }
+/* 還沒點教室時，照片框和按鈕要真的隱藏（上面的 display 會蓋掉 hidden） */
+.space-ui .map-side [hidden] { display: none; }
 .space-ui .map-side h3 { margin: 0 0 6px; font: 700 22px 'Noto Serif TC', serif; color: #183a37; }
 .space-ui .map-side p { margin: 0 0 16px; color: #4d5e54; }
 .space-ui .map-side-actions { display: flex; flex-wrap: wrap; gap: 10px; }

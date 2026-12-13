@@ -448,12 +448,13 @@ async def create_booking(
                     quantity
                 ))
 
-    urgent_marker = "&urgent=1" if hours_until_booking(booking_date, start_time) < REGULAR_BOOKING_HOURS else ""
+    # 送出後的提示：急件和一般申請顯示不同訊息
+    result_marker = "&urgent=1" if hours_until_booking(booking_date, start_time) < REGULAR_BOOKING_HOURS else "&sent=1"
     return RedirectResponse(
         url=(
             f"/booking/?room_id={room_id}"
             f"&week_date={booking_date.isoformat()}"
-            f"{urgent_marker}"
+            f"{result_marker}"
         ),
         status_code=303
     )
