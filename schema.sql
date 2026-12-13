@@ -267,3 +267,12 @@ WHERE r.code = v.code
 UPDATE rooms
 SET pano_url = 'https://pannellum.org/images/alma.jpg'
 WHERE pano_url IS NULL OR pano_url = '';
+
+-- ============================================================
+-- 只保留管院教室：刪掉舊資料庫裡的教育學院教室
+-- 有預約或排課紀錄的會跳過，不會刪到紀錄。可重複執行。
+-- ============================================================
+DELETE FROM rooms AS r
+WHERE r.code IN ('教A000', '教A001', '教A100', '教A301')
+  AND NOT EXISTS (SELECT 1 FROM bookings AS b WHERE b.room_id = r.id)
+  AND NOT EXISTS (SELECT 1 FROM course_schedules AS s WHERE s.room_id = r.id);
