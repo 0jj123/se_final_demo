@@ -110,7 +110,7 @@ async def index(
     # 取得所有教室與可借用物品
     async with conn.cursor() as cur:
         await cur.execute("""
-            SELECT id, code, name
+            SELECT id, code, name, capacity
             FROM rooms
             ORDER BY code
         """)
@@ -130,7 +130,9 @@ async def index(
     )
 
     # 計算選擇日期所在的星期
-    chosen_date = week_date or taipei_now().date()
+    # 預約只看今天以後；網址帶過去的日期時改用今天
+    today = taipei_now().date()
+    chosen_date = max(week_date or today, today)
 
     monday = chosen_date - timedelta(
         days=chosen_date.weekday()
@@ -187,7 +189,9 @@ async def index(
             "selected_room": selected_room,
             "week_date": chosen_date.isoformat(),
             "week_days": week_days,
-            "today": taipei_now().date().isoformat(),
+            "prev_week": (monday - timedelta(days=7)).isoformat() if monday > today else None,
+            "next_week": (monday + timedelta(days=7)).isoformat(),
+            "today": today.isoformat(),
             "bookings": bookings,
             "course_slots": course_slots
         }
