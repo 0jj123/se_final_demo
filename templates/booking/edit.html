@@ -13,9 +13,8 @@
     </div>
     <a href="/booking/history" class="ag-btn ag-btn-light">返回借用紀錄</a>
   </header>
-
   <section class="bk-edit-panel" aria-label="修改預約表單">
-    <div class="bk-edit-notice"><span aria-hidden="true">✦</span><div><strong>待審核的預約可以調整。</strong><p>更改教室、日期、時間或物品後，系統會重新檢查衝突及庫存。新的開始時間需至少提前 3 小時；3～24 小時屬急件，須主動聯絡系辦。</p></div></div>
+    <div class="bk-edit-notice"><span aria-hidden="true">✦</span><div><strong>待審核的預約可以調整。</strong><p>更改教室、日期、時間或物品後，系統會重新檢查衝突及庫存。新的開始時間需至少提前 3 小時；若距離開始時間為 3～24 小時，請主動聯絡系辦協助審核。</p></div></div>
     <form id="booking-edit-form" action="/booking/{{ booking.id }}/edit" method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="bk-edit-form-grid">
@@ -40,7 +39,6 @@
           <input id="edit_end_time" name="end_time" type="time" required value="{{ booking.end_time.strftime('%H:%M') }}">
         </div>
       </div>
-
       <div class="bk-edit-section-title"><div><span class="ag-section-overline">OPTIONAL EQUIPMENT</span><h2>借用物品</h2></div><p>不需要的物品可以取消勾選</p></div>
       <div class="bk-edit-items">
         {% for item in items %}
@@ -53,7 +51,6 @@
         <p class="bk-edit-empty">目前沒有可借用的物品。</p>
         {% endfor %}
       </div>
-
       <div id="booking-edit-alert" class="bk-edit-alert" role="alert" hidden></div>
       <footer class="bk-edit-actions"><span>修改內容不會變成新的一筆預約。</span><div><a class="ag-btn ag-btn-light" href="/booking/history">取消修改</a><button type="submit" id="booking-edit-save" class="ag-btn ag-btn-dark">儲存修改 <span aria-hidden="true">↗</span></button></div></footer>
     </form>

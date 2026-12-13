@@ -2,41 +2,74 @@
 {% import "schedule/_common.html" as ui %}
 {% block title %}{% if course %}修改課程{% else %}新增課程{% endif %}{% endblock %}
 {% block content %}
-<div class="ui-page-head">
-	<div>
-		<p class="ui-breadcrumb"><a href="/schedule/">排課</a>{% if course %} ／ <a href="/schedule/courses/{{ course.id }}">{{ course.name }}</a>{% endif %}</p>
-		<h1>{% if course %}修改課程{% else %}新增課程{% endif %}</h1>
-	</div>
+<style id="schedule-course-layout-centered">
+/* 僅調整新增／修改課程頁：標題及整張表單置中。 */
+.sch-course-layout {
+  box-sizing: border-box;
+  width: min(100%, 820px);
+  margin-inline: auto;
+  padding-inline: clamp(0px, 1.2vw, 12px);
+}
+.sch-course-layout > .ui-page-head {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 24px;
+}
+.sch-course-layout > .ui-page-head h1 {
+  font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif !important;
+  font-size: 3rem !important;
+  font-weight: 700 !important;
+  line-height: 1.22 !important;
+  letter-spacing: .015em;
+  color: #183a37;
+}
+.sch-course-layout > .ui-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none !important;
+  margin-left: auto;
+  margin-right: auto;
+  padding: clamp(20px, 2.8vw, 36px);
+}
+.sch-course-layout .ui-form { width: 100%; min-width: 0; }
+@media (max-width: 720px) {
+  .sch-course-layout { padding-inline: 0; }
+  .sch-course-layout > .ui-page-head h1 { font-size: clamp(2rem, 7vw, 2.6rem) !important; }
+  .sch-course-layout > .ui-card { padding: 18px 14px; }
+}
+</style>
+<div class="sch-course-layout">
+  <div class="ui-page-head">
+    <div>
+      <p class="ui-breadcrumb"><a href="/schedule/">排課</a>{% if course %} ／ <a href="/schedule/courses/{{ course.id }}">{{ course.name }}</a>{% endif %}</p>
+      <h1>{% if course %}修改課程{% else %}新增課程{% endif %}</h1>
+    </div>
+  </div>
+  <div class="ui-card">
+    {{ ui.error_box(error) }}
+    <form class="ui-form" method="post"
+          action="{% if course %}/schedule/courses/{{ course.id }}/edit{% else %}/schedule/courses/new{% endif %}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>課程名稱
+        <input name="name" maxlength="100" required value="{{ values.name or '' }}">
+      </label>
+      {% if user.role == "admin" %}
+      <label>授課老師
+        <select name="teacher_id">
+          <option value="">（暫不指派）</option>
+          {% for t in teachers %}
+          <option value="{{ t.id }}" {% if values.teacher_id == t.id %}selected{% endif %}>{{ t.username }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      <div class="ui-actions">
+        <button type="submit" class="ui-btn ui-btn-primary">儲存</button>
+        <a class="ui-btn" href="{% if course %}/schedule/courses/{{ course.id }}{% else %}/schedule/{% endif %}">取消</a>
+      </div>
+    </form>
+  </div>
 </div>
-
-<div class="ui-card" style="max-width: 520px">
-	{{ ui.error_box(error) }}
-	<form class="ui-form" method="post"
-	      action="{% if course %}/schedule/courses/{{ course.id }}/edit{% else %}/schedule/courses/new{% endif %}">
-		<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-
-		<label>課程名稱
-			<input name="name" maxlength="100" required value="{{ values.name or '' }}">
-		</label>
-
-		{% if user.role == "admin" %}
-		<label>授課老師
-			<select name="teacher_id">
-				<option value="">（暫不指派）</option>
-				{% for t in teachers %}
-				<option value="{{ t.id }}" {% if values.teacher_id == t.id %}selected{% endif %}>{{ t.username }}</option>
-				{% endfor %}
-			</select>
-		</label>
-		{% endif %}
-
-		<div class="ui-actions">
-			<button type="submit" class="ui-btn ui-btn-primary">儲存</button>
-			<a class="ui-btn" href="{% if course %}/schedule/courses/{{ course.id }}{% else %}/schedule/{% endif %}">取消</a>
-		</div>
-	</form>
-</div>
-
 <style id="schedule-polish-20261213">
 /* 排課頁：去掉原本帶紫色的厚裝飾條，保留乾淨的墨綠風格 */
 .ui-card {

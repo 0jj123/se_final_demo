@@ -73,6 +73,30 @@
   .ag-page.ag-booking .bk-form-grid h3 { margin: 0 0 10px; font: 700 18px/1.4 'Noto Serif TC', serif; color: #183a37; }
   .ag-page.ag-booking .bk-form-grid .ag-equipment-row { padding: 9px 16px; margin: 0 0 8px; }
   @media (max-width: 760px) { .ag-page.ag-booking .bk-form-grid { grid-template-columns: minmax(0, 1fr); } .ag-page.ag-booking .bk-form-grid .ag-equipment-block { grid-column: 1; grid-row: auto; } }
+
+  /* 本週借用狀況：以深綠色外框標示今天（只作用於預約頁面的週曆）。 */
+  .ag-page.ag-booking .ag-week-grid > .ag-day.is-today {
+    position: relative;
+    z-index: 1;
+  }
+  .ag-page.ag-booking .ag-week-grid > .ag-day.is-today::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px solid #183a37;
+    border-radius: 15px;
+    box-sizing: border-box;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .ag-page.ag-booking .ag-day .bk-today-label {
+    display: inline-block;
+    margin-left: 5px;
+    color: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
 </style>
 {% endblock %}
 {% block content %}
@@ -92,7 +116,7 @@
   {% endif %}
 
   {% if request.query_params.get('urgent') == '1' %}
-  <div class="bk-urgent-notice" role="status"><strong>急件申請已送出</strong><span>本次使用時間距離現在不足 24 小時。請主動聯絡系辦協助審核；核准前不可使用教室。</span></div>
+  <div class="bk-urgent-notice" role="status"><strong>預約申請已送出</strong><span>本次預約距離開始時間不足 24 小時，請主動聯絡系辦協助審核；核准前不可使用教室。</span></div>
   {% elif request.query_params.get('sent') == '1' %}
   <div class="bk-urgent-notice" role="status"><strong>預約申請已送出</strong><span>請等待管理員審核，可到「我的借用紀錄」查看進度；核准前不可使用教室。</span></div>
   {% endif %}
@@ -168,8 +192,8 @@
     <div class="ag-week-scroll">
       <div class="ag-week-grid">
         {% for day in week_days %}
-        <div class="ag-day">
-          <div class="ag-day-head"><span>{{ day.weekday }}</span><strong>{{ day.date }}</strong></div>
+        <div class="ag-day{% if day.date == today %} is-today{% endif %}">
+          <div class="ag-day-head"><span>{{ day.weekday }}</span><strong>{{ day.date }}{% if day.date == today %}<span class="bk-today-label">· 今天</span>{% endif %}</strong></div>
           <div class="ag-day-body">
             {% if user %}<button type="button" class="bk-pick" data-date="{{ day.date }}">＋ 預約</button>{% endif %}
             {% set ns = namespace(found=false) %}
@@ -579,7 +603,7 @@
         }
         const policyText = document.getElementById('bk-confirm-policy');
         if (policyText) policyText.textContent = (hoursLeft !== null && hoursLeft < 24)
-            ? '這筆屬於 3～24 小時內的急件申請。送出後請主動聯絡系辦協助審核，未核准前不可使用。'
+            ? '這筆預約距離開始時間為 3～24 小時。送出後請主動聯絡系辦協助審核，核准前不可使用教室。'
             : '這筆為一般預約，申請送出後仍須等待管理員核准，才可使用教室。';
         if (bookingDate && startTime &&
             (bookingDate < today || (bookingDate === today && startTime <= currentTime))) {
