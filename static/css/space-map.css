@@ -10,6 +10,15 @@
 .map-pin.selected { background: #174ea6; outline: 3px solid #f5b800; }
 .map-pin.selected::after { border-top-color: #174ea6; }
 .map-pin:focus-visible { outline: 3px solid #f5b800; }
+/* 教室範圍框：平常細灰框，滑鼠移入時內側白圈、外側粗灰框，選取後變藍框 */
+.map-area { position: absolute; z-index: 1; box-sizing: border-box; border-radius: 4px; box-shadow: 0 0 0 1.5px #7b8494; cursor: pointer; transition: box-shadow .12s; }
+.map-area:hover, .map-area:focus-visible { z-index: 3; outline: none; box-shadow: inset 0 0 0 2px #fff, 0 0 0 3.5px #6b7280; }
+.map-area.selected { z-index: 2; box-shadow: 0 0 0 3px #174ea6; }
+.map-area.selected:hover, .map-area.selected:focus-visible { z-index: 3; box-shadow: inset 0 0 0 2px #fff, 0 0 0 3.5px #174ea6; }
+.map-area::after { content: attr(data-label); display: none; position: absolute; left: 0; top: calc(100% + 7px); padding: 4px 9px; border-radius: 4px; background: #444b57; color: #fff; font: 600 13px/1.5 system-ui, sans-serif; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 6px #0004; }
+.map-area:hover::after, .map-area:focus-visible::after { display: block; }
+.map-area.tip-right::after { left: auto; right: 0; }
+.map-area.tip-up::after { top: auto; bottom: calc(100% + 7px); }
 .map-note { color: #52647c; line-height: 1.7; }
 .position-editor .map-canvas { cursor: crosshair; }
 .position-editor .map-pin { pointer-events: none; }
