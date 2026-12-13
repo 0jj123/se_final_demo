@@ -19,6 +19,71 @@
 	.cal-side { background:#ffc9b5; border-radius:24px; padding:20px; }
 	@media (max-width:900px) { .cal-layout { grid-template-columns:1fr; } }
 </style>
+<style id="schedule-polish-20261213">
+/* 週日曆：08:00～20:00 每小時一列，保持好閱讀的高度 */
+.cal-layout {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 18px !important;
+}
+#calendar {
+  min-width: 0;
+  width: 100%;
+  padding: 20px !important;
+  border-color: #dae7df !important;
+  border-radius: 18px !important;
+  background: #fff !important;
+}
+.fc .fc-timegrid-slot {
+  height: 54px !important;
+}
+.fc .fc-timegrid-slot-label-cushion {
+  font-size: 15px !important;
+  font-weight: 500 !important;
+  color: #36594a !important;
+  white-space: nowrap;
+}
+.fc .fc-col-header-cell-cushion {
+  font-size: 15px !important;
+  font-weight: 650 !important;
+  padding: 9px 0 !important;
+  color: #234638 !important;
+}
+.fc .fc-toolbar-title { font-size: clamp(20px, 2vw, 28px) !important; color: #183c31; }
+.fc .fc-event { border-radius: 7px !important; }
+.cal-side {
+  background: #f1f7f3 !important;
+  border: 1px solid #dbe8e0 !important;
+  border-radius: 16px !important;
+}
+@media (max-width: 750px) {
+  #calendar { padding: 8px !important; }
+  .fc .fc-timegrid-slot { height: 44px !important; }
+  .fc .fc-timegrid-slot-label-cushion { font-size: 12px !important; }
+  .fc .fc-toolbar-title { font-size: 19px !important; }
+}
+</style>
+<style id="schedule20-end-label-20261213">
+/* 週日曆：讓最後一個整點 20:00 可見，不建立 20:00～21:00 的時段 */
+#calendar .fc-timegrid-slots tr[data-time="19:00:00"] .fc-timegrid-slot-label {
+    position: relative !important;
+    overflow: visible !important;
+}
+#calendar .fc-timegrid-slots tr[data-time="19:00:00"] .fc-timegrid-slot-label::after {
+    content: "20:00";
+    position: absolute;
+    right: 2px;
+    bottom: 1px;
+    padding: 0 3px;
+    color: #36594a;
+    background: #fff;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    z-index: 2;
+    pointer-events: none;
+}
+</style>
 {% endblock %}
 {% block content %}
 <header class="page-admin-head">
@@ -139,10 +204,12 @@
 		firstDay: 1,
 		height: "auto",
 		allDaySlot: false,
-		slotMinTime: "07:00:00",
-		slotMaxTime: "22:00:00",
-		slotDuration: "00:30:00",
-		snapDuration: "00:10:00",
+		slotMinTime: "08:00:00",
+		slotMaxTime: "20:00:00",
+		slotDuration: "01:00:00",
+		slotLabelInterval: "01:00:00",
+		slotLabelFormat: { hour: "2-digit", minute: "2-digit", hour12: false },
+		snapDuration: "01:00:00",
 		nowIndicator: true,
 		headerToolbar: { left: "prev,next today", center: "title", right: "timeGridWeek,timeGridDay" },
 		editable: true,

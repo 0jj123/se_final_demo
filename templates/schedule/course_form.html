@@ -36,4 +36,46 @@
 		</div>
 	</form>
 </div>
+
+<style id="schedule-polish-20261213">
+/* 排課頁：去掉原本帶紫色的厚裝飾條，保留乾淨的墨綠風格 */
+.ui-card {
+  border-top: 1px solid #d9e6dd !important;
+  background: #fff !important;
+  background-image: none !important;
+  border-radius: 18px !important;
+  box-shadow: 0 5px 20px rgba(20, 50, 40, .035) !important;
+}
+.ui-card::before, .ui-card::after {
+  display: none !important;
+  content: none !important;
+}
+/* 新增時段：整張表格直接展開、沒有內部捲軸 */
+.sch-hourly-scroll {
+  max-height: none !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+.sch-hourly-scroll #picker {
+  background: #fff !important;
+  border-color: #dee8e0 !important;
+  box-shadow: none !important;
+}
+.sch-hourly-scroll #picker > button:not(.sch-range-start):not(.sch-range-end):not(.sch-range-middle) {
+  background: #f2f7f3 !important;
+  color: #234438 !important;
+  border-color: #e1eae3 !important;
+}
+.sch-hourly-scroll #picker > button.sch-range-middle {
+  background: #b9dbc6 !important;
+  color: #16432f !important;
+  border-color: #9ac3a7 !important;
+}
+.sch-hourly-scroll #picker > button.sch-range-start,
+.sch-hourly-scroll #picker > button.sch-range-end {
+  background: #214f3c !important;
+  color: #fff !important;
+  border-color: #214f3c !important;
+}
+</style>
 {% endblock %}
