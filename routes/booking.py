@@ -15,6 +15,8 @@ from routes.auth import (
     csrf_token,
     check_csrf,
 )
+# 排課 ↔ 預約整合：上課時段以模組三的資料為準
+from routes.schedule import find_course_in_room, list_room_courses
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
@@ -39,6 +41,13 @@ def ensure_future_booking_start(booking_date: date, start_time: time):
             status_code=400,
             detail="預約開始時間必須晚於現在，不能預約已開始或過去的時段",
         )
+
+
+async def ensure_no_course(conn, room_id: int, booking_date: date, start_time: time, end_time: time):
+    """教室在此時段有課就不能預約（上課優先）。"""
+    course = await find_course_in_room(conn, room_id, booking_date, start_time, end_time)
+    if course:
+        raise HTTPException(status_code=409, detail=f"這間教室在此時段有課：{course}，請改選其他時段或教室")
 
 
 # 校園預約時限（與介面說明一致，未來可改為管理員設定）
@@ -144,9 +153,11 @@ async def index(
 
     # 查詢該教室本週的預約紀錄
     bookings = []
+    course_slots = []
 
     if selected_room:
         sunday = monday + timedelta(days=6)
+        course_slots = await list_room_courses(conn, room_id, monday, sunday)
 
         async with conn.cursor() as cur:
             await cur.execute("""
@@ -177,7 +188,8 @@ async def index(
             "week_date": chosen_date.isoformat(),
             "week_days": week_days,
             "today": taipei_now().date().isoformat(),
-            "bookings": bookings
+            "bookings": bookings,
+            "course_slots": course_slots
         }
     )
 
@@ -341,6 +353,8 @@ async def create_booking(
                     detail="這間教室在此時段已有預約"
                 )
 
+            await ensure_no_course(conn, room_id, booking_date, start_time, end_time)
+
             # 檢查物品借用數量
             if quantities:
                 await cur.execute("""
@@ -484,7 +498,21 @@ async def admin_bookings(
                     FROM booking_items bi
                     JOIN items i ON bi.item_id = i.id
                     WHERE bi.booking_id = b.id
-                ), '') AS items_summary
+                ), '') AS items_summary,
+                (
+                    SELECT STRING_AGG(
+                        c.name || '（' || TO_CHAR(s.start_time, 'HH24:MI')
+                               || '–' || TO_CHAR(s.end_time, 'HH24:MI') || '）',
+                        '、'
+                        ORDER BY s.start_time
+                    )
+                    FROM course_schedules s
+                    JOIN courses c ON c.id = s.course_id
+                    WHERE s.room_id = b.room_id
+                      AND s.schedule_date = b.booking_date
+                      AND s.start_time < b.end_time
+                      AND b.start_time < s.end_time
+                ) AS course_conflict
             FROM bookings b
             JOIN users u ON b.user_id = u.id
             JOIN rooms r ON b.room_id = r.id
@@ -559,7 +587,7 @@ async def review_booking(
 
             # 鎖定預約，避免重複審核
             await cur.execute("""
-                SELECT id, status, booking_date, start_time
+                SELECT id, status, room_id, booking_date, start_time, end_time
                 FROM bookings
                 WHERE id = %s
                 FOR UPDATE
@@ -582,6 +610,15 @@ async def review_booking(
             # 過期的待審核預約不可再核准；允許退件留紀錄。
             if action == "approved" and is_booking_start_past(booking["booking_date"], booking["start_time"]):
                 raise HTTPException(status_code=409, detail="這筆申請的開始時間已過，無法核准；請退件或聯絡系辦處理")
+
+            # 送出預約後才排了課：不可核准，只能退件。
+            if action == "approved":
+                course = await find_course_in_room(
+                    conn, booking["room_id"], booking["booking_date"],
+                    booking["start_time"], booking["end_time"],
+                )
+                if course:
+                    raise HTTPException(status_code=409, detail=f"無法核准，這間教室在此時段有課：{course}。請退件並填寫原因")
 
             # 更新審核狀態及意見
             await cur.execute("""
@@ -947,6 +984,7 @@ async def update_own_booking(
             """, (booking_id, room_id, booking_date, end_time, start_time))
             if (await cur.fetchone())["has_conflict"]:
                 raise HTTPException(status_code=409, detail="這間教室在選擇的時段已有其他預約")
+            await ensure_no_course(conn, room_id, booking_date, start_time, end_time)
 
             if quantities:
                 await cur.execute("""

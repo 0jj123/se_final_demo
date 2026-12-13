@@ -151,6 +151,63 @@ async def find_conflicts(conn, teacher_id, room_id, schedule_date, start_time, e
 	return messages
 
 
+# ----- 排課 ↔ 預約借用整合：同教室、同一天、時間重疊就算撞到 -----
+
+async def find_course_in_room(conn, room_id, day, start_time, end_time):
+	"""這間教室在這個時段有沒有課；有就回傳「課名（10:00–12:00）」，沒有回傳 None。
+	給模組二（routes/booking.py）在送出、修改、核准預約時使用。"""
+	cursor = await conn.execute(
+		"""
+		SELECT c.name, s.start_time, s.end_time
+		FROM course_schedules s
+		JOIN courses c ON c.id = s.course_id
+		WHERE s.room_id = %s AND s.schedule_date = %s
+		  AND s.start_time < %s AND %s < s.end_time
+		ORDER BY s.start_time
+		LIMIT 1
+		""",
+		(room_id, day, end_time, start_time),
+	)
+	row = await cursor.fetchone()
+	if row is None:
+		return None
+	return f"{row['name']}（{row['start_time']:%H:%M}–{row['end_time']:%H:%M}）"
+
+
+async def list_room_courses(conn, room_id, start: date, end: date):
+	"""這間教室在 start～end（都包含）的上課時段，給預約頁的週借用狀況顯示。"""
+	cursor = await conn.execute(
+		"""
+		SELECT s.schedule_date, s.start_time, s.end_time, c.name AS course_name
+		FROM course_schedules s
+		JOIN courses c ON c.id = s.course_id
+		WHERE s.room_id = %s AND s.schedule_date BETWEEN %s AND %s
+		ORDER BY s.schedule_date, s.start_time
+		""",
+		(room_id, start, end),
+	)
+	return await cursor.fetchall()
+
+
+async def find_booking_conflicts(conn, room_id, schedule_date, start_time, end_time):
+	"""排課時段撞到哪些「已核准」的預約。待審核的不算，因為撞課後管理員也無法核准。"""
+	cursor = await conn.execute(
+		"""
+		SELECT b.start_time, b.end_time, r.code AS room_code
+		FROM bookings b
+		JOIN rooms r ON r.id = b.room_id
+		WHERE b.room_id = %s AND b.booking_date = %s AND b.status = 'approved'
+		  AND b.start_time < %s AND %s < b.end_time
+		ORDER BY b.start_time
+		""",
+		(room_id, schedule_date, end_time, start_time),
+	)
+	return [
+		f"已核准的教室預約（{row['start_time']:%H:%M}–{row['end_time']:%H:%M}，同教室 {row['room_code']}）"
+		for row in await cursor.fetchall()
+	]
+
+
 def parse_slot_form(form):
 	"""把表單轉成正確型別；有錯就回傳錯誤訊息。"""
 	values = {
@@ -234,12 +291,14 @@ async def index(request: Request, conn=Depends(getDB)):
 	week_slots = sum(1 for row in await cursor.fetchall() if row["course_id"] in course_ids)
 	pairs = [p for p in await list_conflict_pairs(conn)
 	         if p["a_course_id"] in course_ids or p["b_course_id"] in course_ids]
+	booking_pairs = [p for p in await list_booking_conflicts(conn) if p["course_id"] in course_ids]
 	conflict_course_ids = {cid for p in pairs for cid in (p["a_course_id"], p["b_course_id"])}
+	conflict_course_ids.update(p["course_id"] for p in booking_pairs)
 
 	return render(request, "index.html", {
 		"courses": courses,
 		"week_slots": week_slots,
-		"conflict_count": len(pairs),
+		"conflict_count": len(pairs) + len(booking_pairs),
 		"conflict_course_ids": conflict_course_ids,
 	})
 
@@ -400,6 +459,8 @@ async def create_slot(request: Request, course_id: int, conn=Depends(getDB)):
 	# 志願排課：撞課仍可存檔，但提醒使用者；最後由管理員在衝突清單處理
 	conflicts = await find_conflicts(conn, course["teacher_id"], data["room_id"],
 		data["schedule_date"], data["start_time"], data["end_time"])
+	conflicts += await find_booking_conflicts(conn, data["room_id"],
+		data["schedule_date"], data["start_time"], data["end_time"])
 	await conn.execute(
 		"""
 		INSERT INTO course_schedules (course_id, room_id, schedule_date, start_time, end_time)
@@ -409,7 +470,7 @@ async def create_slot(request: Request, course_id: int, conn=Depends(getDB)):
 	)
 	await conn.commit()
 	if conflicts:
-		set_flash(request, "時段已新增，但與以下課程時間衝突：", "warning", conflicts)
+		set_flash(request, "時段已新增，但有以下時間衝突：", "warning", conflicts)
 	else:
 		set_flash(request, "時段已新增。")
 	return RedirectResponse(f"/schedule/courses/{course_id}", status_code=303)
@@ -449,6 +510,8 @@ async def update_slot(request: Request, slot_id: int, conn=Depends(getDB)):
 
 	conflicts = await find_conflicts(conn, course["teacher_id"], data["room_id"],
 		data["schedule_date"], data["start_time"], data["end_time"], exclude_slot_id=slot_id)
+	conflicts += await find_booking_conflicts(conn, data["room_id"],
+		data["schedule_date"], data["start_time"], data["end_time"])
 	await conn.execute(
 		"""
 		UPDATE course_schedules
@@ -459,7 +522,7 @@ async def update_slot(request: Request, slot_id: int, conn=Depends(getDB)):
 	)
 	await conn.commit()
 	if conflicts:
-		set_flash(request, "時段已更新，但與以下課程時間衝突：", "warning", conflicts)
+		set_flash(request, "時段已更新，但有以下時間衝突：", "warning", conflicts)
 	else:
 		set_flash(request, "時段已更新。")
 	return RedirectResponse(f"/schedule/courses/{course['id']}", status_code=303)
@@ -519,13 +582,45 @@ async def list_conflict_pairs(conn, start: date | None = None, end: date | None 
 	return await cursor.fetchall()
 
 
+async def list_booking_conflicts(conn, start: date | None = None, end: date | None = None):
+	"""列出撞到「已核准預約」的上課時段。日期範圍的用法和 list_conflict_pairs 一樣。"""
+	cursor = await conn.execute(
+		"""
+		SELECT s.id AS slot_id, s.schedule_date, s.start_time, s.end_time,
+		       c.id AS course_id, c.name AS course_name, t.username AS teacher_name,
+		       r.code AS room_code,
+		       b.id AS booking_id, b.start_time AS booking_start, b.end_time AS booking_end,
+		       bu.username AS booking_user
+		FROM course_schedules s
+		JOIN bookings b
+		  ON b.room_id = s.room_id
+		 AND b.booking_date = s.schedule_date
+		 AND b.start_time < s.end_time
+		 AND s.start_time < b.end_time
+		 AND b.status = 'approved'
+		JOIN courses c ON c.id = s.course_id
+		JOIN rooms r ON r.id = s.room_id
+		JOIN users bu ON bu.id = b.user_id
+		LEFT JOIN users t ON t.id = c.teacher_id
+		WHERE (%(start)s::date IS NULL OR s.schedule_date >= %(start)s::date)
+		  AND (%(end)s::date IS NULL OR s.schedule_date < %(end)s::date)
+		ORDER BY s.schedule_date, s.start_time, b.start_time
+		""",
+		{"start": start, "end": end},
+	)
+	return await cursor.fetchall()
+
+
 @router.get("/conflicts")
 async def conflicts_page(request: Request, conn=Depends(getDB)):
 	user, denied = check_access(request, admin_only=True)
 	if denied:
 		return denied
 	pairs = await list_conflict_pairs(conn)
-	return render(request, "conflicts.html", {"pairs": pairs})
+	return render(request, "conflicts.html", {
+		"pairs": pairs,
+		"booking_pairs": await list_booking_conflicts(conn),
+	})
 
 
 # =====================================
@@ -558,6 +653,7 @@ async def calendar_page(request: Request, conn=Depends(getDB)):
 		"teachers": await list_teachers(conn),
 		"initial_date": initial_date,
 		"pairs": await list_conflict_pairs(conn),
+		"booking_pairs": await list_booking_conflicts(conn),
 	})
 
 
@@ -600,6 +696,8 @@ async def calendar_events(
 	conflict_ids = set()
 	for pair in await list_conflict_pairs(conn, start_date, end_date):
 		conflict_ids.update((pair["a_id"], pair["b_id"]))
+	for pair in await list_booking_conflicts(conn, start_date, end_date):
+		conflict_ids.add(pair["slot_id"])
 
 	return [
 		{
@@ -632,6 +730,7 @@ async def move_slot(request: Request, slot_id: int, conn=Depends(getDB)):
 	slot, course = await get_slot_checked(conn, slot_id, user)
 	conflicts = await find_conflicts(conn, course["teacher_id"], slot["room_id"],
 		new_date, new_start, new_end, exclude_slot_id=slot_id)
+	conflicts += await find_booking_conflicts(conn, slot["room_id"], new_date, new_start, new_end)
 	await conn.execute(
 		"UPDATE course_schedules SET schedule_date = %s, start_time = %s, end_time = %s WHERE id = %s",
 		(new_date, new_start, new_end, slot_id),
