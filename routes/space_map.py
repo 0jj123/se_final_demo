@@ -20,6 +20,45 @@ FLOOR_MAPS = {
     5: {"label": "5F 五樓", "image": "/static/floorplans/cm-5f.png"},
 }
 
+# 各教室在平面圖上的範圍：(樓層, 左, 上, 寬, 高)，單位是圖片寬高的百分比。
+# 對應目前的 static/floorplans 圖檔，換圖時要一起更新；沒列在這裡的教室會改用紅色標籤。
+ROOM_BOXES = {
+    "管B11": (-1, 62.98, 27.48, 5.38, 16.55),
+    "管B15": (-1, 62.98, 66.62, 5.38, 11.69),
+    "管112": (1, 62.98, 46.69, 5.38, 7.69),
+    "管113": (1, 62.98, 54.65, 5.38, 7.69),
+    "管115": (1, 62.98, 62.64, 5.38, 7.69),
+    "管203": (2, 53.70, 46.69, 4.43, 7.69),
+    "管204": (2, 48.57, 46.69, 4.96, 7.69),
+    "管206": (2, 48.57, 35.46, 4.96, 8.56),
+    "管207": (2, 53.70, 35.46, 4.43, 8.56),
+    "管210": (2, 62.98, 35.46, 5.38, 7.69),
+    "管212": (2, 62.98, 46.69, 5.38, 7.69),
+    "管213": (2, 62.98, 54.65, 5.38, 7.69),
+    "管215": (2, 62.98, 62.64, 5.38, 15.65),
+    "管217": (2, 62.98, 78.61, 5.38, 5.21),
+    "管226": (2, 52.15, 84.12, 6.24, 10.09),
+    "管228": (2, 45.81, 84.12, 6.17, 10.09),
+    "管241": (2, 10.81, 84.12, 8.82, 10.09),
+    "管255": (2, 3.41, 54.65, 5.79, 7.69),
+    "管260": (2, 3.41, 23.24, 5.79, 15.65),
+    "管268": (2, 13.95, 23.24, 13.27, 21.81),
+    "管305": (3, 48.57, 46.69, 3.48, 7.69),
+    "管312": (3, 62.98, 35.46, 5.38, 7.69),
+    "管316": (3, 62.97, 54.63, 5.42, 2.78),
+    "管320": (3, 62.98, 78.61, 5.38, 5.21),
+    "管328": (3, 56.64, 84.12, 4.32, 10.09),
+    "管329": (3, 52.15, 84.12, 4.32, 10.09),
+    "管331": (3, 47.66, 84.12, 4.32, 10.09),
+    "管350": (3, 3.41, 78.61, 5.79, 5.21),
+    "管371": (3, 13.95, 23.24, 13.27, 21.81),
+    "管427": (4, 56.64, 84.12, 4.32, 10.09),
+    "管432": (4, 43.18, 84.12, 2.04, 10.09),
+    "管443": (4, 10.81, 84.12, 4.32, 10.09),
+    "管451": (4, 3.41, 78.61, 5.79, 5.21),
+    "管457": (4, 3.41, 46.69, 5.79, 7.69),
+}
+
 
 def has_position(room):
     return (
@@ -28,6 +67,17 @@ def has_position(room):
         and room["map_x"] is not None and room["map_y"] is not None
         and 0 <= room["map_x"] <= 100 and 0 <= room["map_y"] <= 100
     )
+
+
+def room_box(room):
+    """回傳教室的範圍框；沒有框，或標記已被管理員移到框外時回傳 None。"""
+    box = ROOM_BOXES.get(room["code"])
+    if box is None or box[0] != room["floor"]:
+        return None
+    _, left, top, width, height = box
+    if not (left <= room["map_x"] <= left + width and top <= room["map_y"] <= top + height):
+        return None
+    return {"left": left, "top": top, "width": width, "height": height}
 
 
 @router.get("/map")
@@ -49,12 +99,13 @@ async def public_map(
     rooms = await cursor.fetchall()
     placed = [room for room in rooms if has_position(room)]
     unplaced = [room for room in rooms if not has_position(room)]
+    boxes = {room["id"]: box for room in placed if (box := room_box(room))}
     return templates.TemplateResponse(
         request, "space/map.html",
         {
             "user": get_current_user(request), "floor": floor,
             "floor_maps": FLOOR_MAPS, "map": FLOOR_MAPS[floor],
-            "rooms": rooms, "placed": placed, "unplaced": unplaced,
+            "rooms": rooms, "placed": placed, "unplaced": unplaced, "boxes": boxes,
             "selected_room": selected_room, "map_source": MAP_SOURCE,
         },
     )
