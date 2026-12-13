@@ -1,5 +1,5 @@
 # 模組三：志願排課
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import RedirectResponse, JSONResponse
@@ -58,6 +58,7 @@ def render(request: Request, name: str, context: dict, status_code: int = 200):
 	"""每個排課頁面都需要的共用資料：登入者、CSRF、一次性提示訊息。"""
 	context.setdefault("user", get_current_user(request))
 	context.setdefault("csrf_token", csrf_token(request))
+	context.setdefault("today", date.today().isoformat())
 	context.setdefault("flash", request.session.pop("schedule_flash", None))
 	return templates.TemplateResponse(request, f"schedule/{name}", context, status_code=status_code)
 
@@ -208,8 +209,21 @@ async def find_booking_conflicts(conn, room_id, schedule_date, start_time, end_t
 	]
 
 
-def parse_slot_form(form):
-	"""把表單轉成正確型別；有錯就回傳錯誤訊息。"""
+def slot_rule_error(new_date, start, end, old_date=None):
+	"""排課規則：08:00–21:00、以半小時為單位、不能排到過去（沒改日期的舊時段除外）。"""
+	if start >= end:
+		return "結束時間必須晚於開始時間，而且課程不能跨日。"
+	if start < time(8) or end > time(21):
+		return "只能排 08:00 到 21:00 之間的時間。"
+	if start.minute % 30 or end.minute % 30:
+		return "時間請以半小時為單位，例如 09:00 或 09:30。"
+	if new_date < date.today() and new_date != old_date:
+		return "不能排到過去的日期。"
+	return ""
+
+
+def parse_slot_form(form, old_date=None):
+	"""把表單轉成正確型別；有錯就回傳錯誤訊息。old_date 是修改前的日期。"""
 	values = {
 		"schedule_date": str(form.get("schedule_date", "")).strip(),
 		"start_time": str(form.get("start_time", "")).strip(),
@@ -225,8 +239,9 @@ def parse_slot_form(form):
 		}
 	except ValueError:
 		return values, None, "請完整填寫日期、開始時間、結束時間與教室。"
-	if parsed["start_time"] >= parsed["end_time"]:
-		return values, None, "結束時間必須晚於開始時間。"
+	error = slot_rule_error(parsed["schedule_date"], parsed["start_time"], parsed["end_time"], old_date)
+	if error:
+		return values, None, error
 	return values, parsed, ""
 
 
@@ -501,7 +516,7 @@ async def update_slot(request: Request, slot_id: int, conn=Depends(getDB)):
 	form = await request.form()
 	check_csrf(request, str(form.get("csrf_token", "")))
 
-	values, data, error = parse_slot_form(form)
+	values, data, error = parse_slot_form(form, old_date=slot["schedule_date"])
 	if not error and data["room_id"] not in {r["id"] for r in await list_rooms(conn)}:
 		error = "請選擇有效的教室。"
 	if error:
@@ -724,10 +739,10 @@ async def move_slot(request: Request, slot_id: int, conn=Depends(getDB)):
 		new_end = datetime.strptime(str(body["end_time"])[:5], "%H:%M").time()
 	except (ValueError, KeyError, TypeError):
 		raise HTTPException(status_code=400, detail="日期或時間格式錯誤")
-	if new_start >= new_end:
-		raise HTTPException(status_code=400, detail="結束時間必須晚於開始時間，而且課程不能跨日。")
-
 	slot, course = await get_slot_checked(conn, slot_id, user)
+	error = slot_rule_error(new_date, new_start, new_end, slot["schedule_date"])
+	if error:
+		raise HTTPException(status_code=400, detail=error)
 	conflicts = await find_conflicts(conn, course["teacher_id"], slot["room_id"],
 		new_date, new_start, new_end, exclude_slot_id=slot_id)
 	conflicts += await find_booking_conflicts(conn, slot["room_id"], new_date, new_start, new_end)

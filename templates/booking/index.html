@@ -50,73 +50,29 @@
     .ag-page.ag-booking .booking-hero-tabs .ag-tab { padding: 7px 14px; }
   }
 
-  /* 預約時間規則：三段式說明，僅影響模組二預約頁。 */
-  .ag-page.ag-booking .bk-policy-list {
-    margin: 14px 0 20px;
-    padding: 17px 19px;
-    border: 1px solid #e1e8e2;
-    border-left: 3px solid #183a37;
-    border-radius: 15px;
-    background: #f8faf8;
-    box-sizing: border-box;
-  }
-  .ag-page.ag-booking .bk-policy-heading {
-    margin: 0 0 4px;
-    font-size: 16px;
-    line-height: 1.4;
-    color: #183a37;
-  }
-  .ag-page.ag-booking .bk-policy-subtitle {
-    margin: 0 0 6px;
-    font-size: 13px;
-    color: #718078;
-  }
-  .ag-page.ag-booking .bk-policy-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 13px 0;
-    border-bottom: 1px solid #e5ebe6;
-  }
-  .ag-page.ag-booking .bk-policy-mark {
-    flex: 0 0 44px;
-    height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 12px;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: .02em;
-  }
-  .ag-page.ag-booking .bk-policy-mark-regular { background: #e8f2eb; color: #24563f; }
-  .ag-page.ag-booking .bk-policy-mark-urgent { background: #f6efdd; color: #78601d; }
-  .ag-page.ag-booking .bk-policy-mark-late { background: #f9ebe6; color: #a45c49; }
-  .ag-page.ag-booking .bk-policy-detail { min-width: 0; }
-  .ag-page.ag-booking .bk-policy-detail strong {
-    display: block;
-    margin: 0 0 4px;
-    font-size: 14px;
-    line-height: 1.5;
-    color: #183a37;
-  }
-  .ag-page.ag-booking .bk-policy-detail p {
-    margin: 0;
-    color: #56675e;
-    font-size: 13px;
-    line-height: 1.7;
-  }
-  .ag-page.ag-booking .bk-policy-footnote {
-    margin: 12px 0 0;
-    color: #67776e;
-    font-size: 12px;
-    line-height: 1.6;
-  }
-  @media (max-width: 590px) {
-    .ag-page.ag-booking .bk-policy-list { padding: 15px; }
-    .ag-page.ag-booking .bk-policy-row { gap: 10px; }
-    .ag-page.ag-booking .bk-policy-mark { flex-basis: 40px; height: 40px; }
-  }
+  /* 第 2 步：教室資訊列、切換週次、一行式預約規則 */
+  .ag-page.ag-booking .bk-room-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; margin: 22px 0 0; padding: 16px 20px; border: 1px solid #dbe8e1; border-radius: 20px; background: #fff; }
+  .ag-page.ag-booking .bk-room-thumb[hidden] { display: none; }
+  .ag-page.ag-booking .bk-room-thumb { position: relative; margin: 0; flex: 0 0 132px; }
+  .ag-page.ag-booking .bk-room-thumb img { display: block; width: 132px; height: 88px; object-fit: cover; border-radius: 12px; }
+  .ag-page.ag-booking .bk-room-bar-text { flex: 1 1 200px; min-width: 0; }
+  .ag-page.ag-booking .bk-room-bar-text h2 { margin: 0; font-size: 24px; }
+  .ag-page.ag-booking .bk-room-bar-text p { margin: 4px 0 0; color: #56675e; font-size: 14px; }
+  .ag-page.ag-booking .bk-room-bar ~ .ag-section { margin-top: 0; padding-top: 32px; padding-bottom: 8px; border-top: 0; }
+  .ag-page.ag-booking .bk-week-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+  .ag-page.ag-booking .bk-week-off { opacity: .4; cursor: not-allowed; pointer-events: none; }
+  .ag-page.ag-booking .bk-week-nav form { margin: 0; }
+  .ag-page.ag-booking .bk-week-nav label { display: inline-flex; align-items: center; gap: 8px; color: #56675e; font-size: 14px; }
+  .ag-page.ag-booking .bk-week-nav input { padding: 7px 12px; border: 1px solid #cfdcd5; border-radius: 99px; background: #fff; color: #183a37; font: inherit; }
+  .ag-page.ag-booking .bk-policy-line { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 18px; padding: 10px 14px; border-radius: 12px; background: #f3f8f5; list-style: none; color: #56675e; font-size: 13px; line-height: 1.6; }
+  .ag-page.ag-booking .bk-policy-line strong { display: inline-block; min-width: 92px; color: #183a37; }
+  /* 表單：左邊日期、時間和規則，右邊借用物品 */
+  .ag-page.ag-booking .ag-reserve-form { display: block; }
+  .ag-page.ag-booking .bk-form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 18px 36px; align-items: start; margin-top: 18px; }
+  .ag-page.ag-booking .bk-form-grid .ag-equipment-block { grid-column: 2; grid-row: 1 / span 2; }
+  .ag-page.ag-booking .bk-form-grid h3 { margin: 0 0 10px; font: 700 18px/1.4 'Noto Serif TC', serif; color: #183a37; }
+  .ag-page.ag-booking .bk-form-grid .ag-equipment-row { padding: 9px 16px; margin: 0 0 8px; }
+  @media (max-width: 760px) { .ag-page.ag-booking .bk-form-grid { grid-template-columns: minmax(0, 1fr); } .ag-page.ag-booking .bk-form-grid .ag-equipment-block { grid-column: 1; grid-row: auto; } }
 </style>
 {% endblock %}
 {% block content %}
@@ -140,6 +96,8 @@
   {% elif request.query_params.get('sent') == '1' %}
   <div class="bk-urgent-notice" role="status"><strong>預約申請已送出</strong><span>請等待管理員審核，可到「我的借用紀錄」查看進度；核准前不可使用教室。</span></div>
   {% endif %}
+  {% if not selected_room %}
+  {# 第 1 步：選教室 #}
   <section class="ag-explore" aria-labelledby="ag-explore-heading">
     <div class="ag-search-column">
       <div class="ag-section-overline">01 / FIND A SPACE</div>
@@ -157,22 +115,11 @@
         </div>
         <div class="ag-field ag-field-date">
           <label for="week_date">查詢日期</label>
-          <input type="date" id="week_date" name="week_date" value="{{ week_date }}" required>
+          <input type="date" id="week_date" name="week_date" value="{{ week_date }}" min="{{ today }}" required>
         </div>
         <button class="ag-btn ag-btn-dark" type="submit">查看借用狀況 <span aria-hidden="true">↗</span></button>
       </form>
-      {% if selected_room %}
-      <div class="ag-selected-room">
-        <div class="ag-overline">SELECTED SPACE</div>
-        <div class="ag-selected-room-detail">
-          <div><span>教室編號</span><strong>{{ selected_room.code }}</strong></div>
-          <div><span>空間名稱</span><strong>{{ selected_room.name }}</strong></div>
-          {% if selected_room.capacity is defined and selected_room.capacity %}<div><span>容納人數</span><strong>{{ selected_room.capacity }} 人</strong></div>{% endif %}
-        </div>
-      </div>
-      {% else %}
-      <div class="ag-selected-room ag-intro-note"><span class="ag-overline">YOUR NEXT SPACE</span><p>選擇教室後，這裡會顯示空間資訊與一週預約狀況。</p></div>
-      {% endif %}
+      <div class="ag-selected-room ag-intro-note"><p>選好教室和日期後，按「查看借用狀況」，下一頁可以看整週狀況並預約。</p></div>
     </div>
 
     <div class="booking-room-layout ag-photo-wrap">
@@ -191,12 +138,33 @@
     </div>
   </section>
 
-  {% if selected_room %}
+  {% else %}
+  {# 第 2 步：看這間教室的狀況並預約 #}
+  <div class="bk-room-bar">
+    <figure class="bk-room-thumb" id="bk-room-thumb" data-code="{{ selected_room.code }}" hidden><img alt="{{ selected_room.code }} 照片"></figure>
+    <div class="bk-room-bar-text">
+      <h2>{{ selected_room.code }}｜{{ selected_room.name }}</h2>
+      {% if selected_room.capacity %}<p>可容納 {{ selected_room.capacity }} 人</p>{% endif %}
+    </div>
+    <a class="ag-btn ag-btn-light" href="/booking/?week_date={{ week_date }}">← 重新選教室</a>
+  </div>
   <section class="ag-section ag-week" aria-labelledby="ag-week-heading">
     <div class="ag-section-title-row">
       <div><span class="ag-section-overline">02 / AVAILABILITY</span><h2 id="ag-week-heading">本週借用狀況</h2></div>
-      <p>橘色為已預約、黃色為待審核、紫色為上課（不能預約），不包含退件紀錄。</p>
+      <p>橘色已預約、黃色待審核、紫色上課</p>
     </div>
+    <nav class="bk-week-nav" aria-label="切換週次">
+      {% if prev_week %}
+      <a class="ag-btn ag-btn-light" href="/booking/?room_id={{ selected_room.id }}&week_date={{ prev_week }}">← 上一週</a>
+      {% else %}
+      <span class="ag-btn ag-btn-light bk-week-off" aria-disabled="true">← 上一週</span>
+      {% endif %}
+      <form action="/booking/" method="get">
+        <input type="hidden" name="room_id" value="{{ selected_room.id }}">
+        <label>跳到日期 <input type="date" name="week_date" value="{{ week_date }}" min="{{ today }}" required onchange="if (this.value && this.form.reportValidity()) this.form.submit()"></label>
+      </form>
+      <a class="ag-btn ag-btn-light" href="/booking/?room_id={{ selected_room.id }}&week_date={{ next_week }}">下一週 →</a>
+    </nav>
     <div class="ag-week-scroll">
       <div class="ag-week-grid">
         {% for day in week_days %}
@@ -234,48 +202,28 @@
   <section class="ag-section ag-reservation" aria-labelledby="ag-reservation-heading">
     <div class="ag-section-title-row">
       <div><span class="ag-section-overline">03 / RESERVATION</span><h2 id="ag-reservation-heading">提出預約申請</h2></div>
-      <p>選擇使用日期與時段，依需要借用設備。</p>
     </div>
     {% if user %}
     <form id="booking-create-form" class="ag-reserve-form" action="/booking/create" method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="room_id" value="{{ selected_room.id }}">
-      <ol class="bk-steps"><li class="done">1 選教室</li><li>2 選時段與物品</li><li>3 確認送出</li></ol>
-      <div class="ag-reserve-columns">
-        <div class="ag-reserve-block">
+      <div class="ag-reserve-columns bk-form-grid">
+        <div class="ag-reserve-block bk-when-block">
           <span class="ag-overline">DATE & TIME</span>
-          <div class="ag-field"><label for="booking_room">預約教室</label><input type="text" id="booking_room" value="{{ selected_room.code }} - {{ selected_room.name }}" readonly></div>
+          <input type="hidden" id="booking_room" value="{{ selected_room.code }} - {{ selected_room.name }}">
           <div class="ag-field"><label for="booking_date">預約日期 <span class="ag-required">*</span></label><input type="date" id="booking_date" name="booking_date" value="{{ week_date }}" min="{{ today }}" required></div>
-          <section class="bk-booking-policy bk-policy-list" aria-label="預約時間規則">
-            <h3 class="bk-policy-heading">預約時間規則</h3>
-            <p class="bk-policy-subtitle">依照距離教室使用的時間，選擇申請方式。</p>
-            <div class="bk-policy-row">
-              <span class="bk-policy-mark bk-policy-mark-regular" aria-hidden="true">24h</span>
-              <div class="bk-policy-detail">
-                <strong>一般預約（使用前 24 小時以上）</strong>
-                <p>可以線上送出申請，等待管理員審核。</p>
-              </div>
-            </div>
-            <div class="bk-policy-row">
-              <span class="bk-policy-mark bk-policy-mark-urgent" aria-hidden="true">3h+</span>
-              <div class="bk-policy-detail">
-                <strong>臨時預約（使用前 3～24 小時）</strong>
-                <p>可以線上送出申請，但因為距離使用時間較近，請同時聯絡系辦，確認是否來得及審核。</p>
-              </div>
-            </div>
-            <div class="bk-policy-row">
-              <span class="bk-policy-mark bk-policy-mark-late" aria-hidden="true">&lt;3h</span>
-              <div class="bk-policy-detail">
-                <strong>不足 3 小時</strong>
-                <p>無法線上預約，如有需求請直接洽詢系辦。</p>
-              </div>
-            </div>
-            <p class="bk-policy-footnote">提醒：申請送出不等於預約成功，須經管理員核准後才可使用。</p>
-          </section>
           <div class="ag-time-row">
             <div class="ag-field"><label for="start_time">開始時間 <span class="ag-required">*</span></label><input type="time" id="start_time" name="start_time" required></div>
             <div class="ag-field"><label for="end_time">結束時間 <span class="ag-required">*</span></label><input type="time" id="end_time" name="end_time" required></div>
           </div>
+        </div>
+        <div class="bk-rule-block">
+          <h3>預約時間規則</h3>
+          <ul class="bk-policy-line" aria-label="預約時間規則">
+            <li><strong>24 小時前</strong>可直接申請</li>
+            <li><strong>3～24 小時</strong>可申請，需另外聯絡系辦</li>
+            <li><strong>不足 3 小時</strong>請洽系辦</li>
+          </ul>
         </div>
         <div class="ag-reserve-block ag-equipment-block">
           <span class="ag-overline">OPTIONAL EQUIPMENT</span>
@@ -298,8 +246,7 @@
         <span class="booking-form-alert-icon" aria-hidden="true">!</span>
         <div><strong>預約未送出</strong><p id="booking-form-alert-text"></p></div>
       </div>
-      <div class="bk-summary" id="bkSummary" aria-live="polite"></div>
-      <div class="ag-form-footer"><span>申請送出後，需等待管理員審核。</span><button id="booking-submit-button" class="ag-btn ag-btn-dark ag-btn-wide" type="submit">送出預約申請 <span aria-hidden="true">↗</span></button></div>
+      <div class="ag-form-footer"><button id="booking-submit-button" class="ag-btn ag-btn-dark ag-btn-wide" type="submit">送出預約申請 <span aria-hidden="true">↗</span></button></div>
     </form>
     <!-- 模組二：預約錯誤提示採用網站專屬視窗，不再顯示整條警告橫幅。 -->
     <dialog id="booking-error-dialog" class="bk-error-dialog" aria-labelledby="booking-error-title" aria-describedby="booking-error-message">
@@ -822,37 +769,14 @@
 (() => {
   const form = document.getElementById('booking-create-form');
   if (!form) return;
-  const val = id => document.getElementById(id).value;
-  const weekdayText = isoDate => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate || '')) return '';
-    const [year, month, day] = isoDate.split('-').map(Number);
-    return ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
-  };
-  const update = () => {
-    const items = [...form.querySelectorAll('input[name="item_ids"]:checked')].map(c => c.closest('label').querySelector('span').firstChild.textContent.trim());
-    const ready = val('booking_date') && val('start_time') && val('end_time');
-    const box = document.getElementById('bkSummary');
-    box.hidden = false;
-    box.replaceChildren(...[['教室', val('booking_room')], ['日期', val('booking_date') || '尚未選擇'], ['時間', ready ? `${val('start_time')}–${val('end_time')}` : '尚未選擇'], ['借用物品', items.join('、') || '無']].map(([label, text]) => {
-      const cell = document.createElement('div'), small = document.createElement('small'), strong = document.createElement('strong');
-      small.textContent = label;
-      strong.textContent = text;
-      if (label === '日期' && weekdayText(val('booking_date'))) {
-        const row = document.createElement('span');
-        const weekday = document.createElement('span');
-        row.className = 'bk-date-line';
-        weekday.className = 'bk-weekday-tag';
-        weekday.textContent = weekdayText(val('booking_date'));
-        row.append(strong, weekday);
-        cell.append(small, row);
-      } else {
-        cell.append(small, strong);
-      }
-      return cell;
-    }));
-    form.querySelectorAll('.bk-steps li').forEach((li, n) => li.classList.toggle('done', n === 0 || Boolean(ready)));
-  };
-  form.addEventListener('input', update);
+  // 教室小圖：沒有照片或載不到就不顯示
+  const thumb = document.getElementById('bk-room-thumb'), photo = (window.ROOM_PHOTOS || {})[thumb.dataset.code];
+  if (photo) {
+    const img = thumb.querySelector('img');
+    img.onerror = () => { thumb.hidden = true; };
+    img.src = photo.image;
+    thumb.hidden = false;
+  }
   const today = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
   document.querySelectorAll('.bk-pick').forEach(b => { b.hidden = b.dataset.date < today; });
   document.querySelectorAll('.bk-pick').forEach(b => b.addEventListener('click', () => {
@@ -862,7 +786,6 @@
     d.dispatchEvent(new Event('change', { bubbles: true }));
     form.scrollIntoView({ behavior: 'smooth' });
   }));
-  update();
 })();
 </script>
 {% endblock %}

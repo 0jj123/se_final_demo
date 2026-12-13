@@ -20,7 +20,7 @@
 	@media (max-width:900px) { .cal-layout { grid-template-columns:1fr; } }
 </style>
 <style id="schedule-polish-20261213">
-/* 週日曆：08:00～20:00 每小時一列，保持好閱讀的高度 */
+/* 週日曆：08:00～21:00 每半小時一列，保持好閱讀的高度 */
 .cal-layout {
   grid-template-columns: minmax(0, 1fr) !important;
   gap: 18px !important;
@@ -34,7 +34,7 @@
   background: #fff !important;
 }
 .fc .fc-timegrid-slot {
-  height: 54px !important;
+  height: 27px !important;
 }
 .fc .fc-timegrid-slot-label-cushion {
   font-size: 15px !important;
@@ -57,31 +57,9 @@
 }
 @media (max-width: 750px) {
   #calendar { padding: 8px !important; }
-  .fc .fc-timegrid-slot { height: 44px !important; }
+  .fc .fc-timegrid-slot { height: 24px !important; }
   .fc .fc-timegrid-slot-label-cushion { font-size: 12px !important; }
   .fc .fc-toolbar-title { font-size: 19px !important; }
-}
-</style>
-<style id="schedule20-end-label-20261213">
-/* 週日曆：讓最後一個整點 20:00 可見，不建立 20:00～21:00 的時段 */
-#calendar .fc-timegrid-slots tr[data-time="19:00:00"] .fc-timegrid-slot-label {
-    position: relative !important;
-    overflow: visible !important;
-}
-#calendar .fc-timegrid-slots tr[data-time="19:00:00"] .fc-timegrid-slot-label::after {
-    content: "20:00";
-    position: absolute;
-    right: 2px;
-    bottom: 1px;
-    padding: 0 3px;
-    color: #36594a;
-    background: #fff;
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 1.2;
-    font-variant-numeric: tabular-nums;
-    z-index: 2;
-    pointer-events: none;
 }
 </style>
 {% endblock %}
@@ -112,7 +90,7 @@
 		<span style="background:#b8472f"></span>有衝突
 	</span>
 </div>
-<p class="ui-muted">拖拉課程可以改日期與時間，拉長或縮短下緣可以改結束時間；點課程可以進入課程頁。</p>
+<p class="ui-muted">拖拉課程可以改日期與時間（以半小時為單位），拉長或縮短下緣可以改結束時間；點課程可以進入課程頁。</p>
 
 <div class="cal-layout">
 	<div id="calendar"></div>
@@ -205,11 +183,11 @@
 		height: "auto",
 		allDaySlot: false,
 		slotMinTime: "08:00:00",
-		slotMaxTime: "20:00:00",
-		slotDuration: "01:00:00",
+		slotMaxTime: "21:00:00",
+		slotDuration: "00:30:00",
 		slotLabelInterval: "01:00:00",
 		slotLabelFormat: { hour: "2-digit", minute: "2-digit", hour12: false },
-		snapDuration: "01:00:00",
+		snapDuration: "00:30:00",
 		nowIndicator: true,
 		headerToolbar: { left: "prev,next today", center: "title", right: "timeGridWeek,timeGridDay" },
 		editable: true,

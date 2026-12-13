@@ -24,7 +24,7 @@
   box-sizing: border-box;
   display: grid !important;
   grid-template-columns: 112px repeat(5, minmax(0, 1fr)) !important;
-  gap: 7px !important;
+  gap: 4px 7px !important;
   min-width: 0 !important;
   width: 100% !important;
   padding: 17px !important;
@@ -56,9 +56,9 @@
 .sch-hourly-scroll #picker > button {
   box-sizing: border-box;
   min-width: 0;
-  min-height: 42px;
+  min-height: 28px;
   margin: 0;
-  padding: 5px !important;
+  padding: 2px 5px !important;
   border: 1px solid #dcebe3 !important;
   border-radius: 11px !important;
   background: #edf5f0 !important;
@@ -107,16 +107,16 @@
   }
   .sch-hourly-scroll #picker > strong { font-size: .73rem !important; white-space: normal; }
   .sch-hourly-scroll #picker > span { font-size: .65rem !important; letter-spacing: -.4px; }
-  .sch-hourly-scroll #picker > button { min-height: 37px; font-size: .75rem !important; }
+  .sch-hourly-scroll #picker > button { min-height: 28px; font-size: .75rem !important; }
 }
 </style>
 <script id="schedule-range-v2-script">
 (function () {
   'use strict';
-  const START_HOUR = 8;
+  const START_SLOT = 16;   // 以半小時計算：16 = 08:00
   const DAYS = 5;
-  const HOURS = 12;
-  let choice = null; // {date, day, firstHour, lastHour, complete}
+  const ROWS = 26;         // 08:00～21:00 共 26 格
+  let choice = null; // {date, day, firstSlot, lastSlot, complete}
   let internalChange = false;
   let note = null;
   let pendingFrame = false;
@@ -126,7 +126,7 @@
   const startInput = () => document.querySelector('input[name="start_time"], input[id="start_time"], input[type="time"]');
   const endInput = () => document.querySelector('input[name="end_time"], input[id="end_time"]') || document.querySelectorAll('input[type="time"]')[1];
 
-  function time(h) { return String(h).padStart(2, '0') + ':00'; }
+  function time(n) { return String(Math.floor(n / 2)).padStart(2, '0') + (n % 2 ? ':30' : ':00'); }
   function formatDay(d) {
     const p = n => String(n).padStart(2, '0');
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
@@ -162,11 +162,11 @@
   function repaint() {
     pendingFrame = false;
     const buttons = cells();
-    if (buttons.length !== DAYS * HOURS) return;
+    if (buttons.length !== DAYS * ROWS) return;
     buttons.forEach((b, index) => {
-      const hour = START_HOUR + Math.floor(index / DAYS);
+      const slot = START_SLOT + Math.floor(index / DAYS);
       const column = index % DAYS;
-      const selected = choice && column === choice.day && hour >= choice.firstHour && hour <= choice.lastHour;
+      const selected = choice && column === choice.day && slot >= choice.firstSlot && slot <= choice.lastSlot;
       b.classList.remove('sch-range-start', 'sch-range-middle', 'sch-range-end');
       b.setAttribute('aria-pressed', selected ? 'true' : 'false');
       if (!selected) {
@@ -177,9 +177,9 @@
         return;
       }
       if (b.dataset.schOriginalLabel === undefined) b.dataset.schOriginalLabel = b.textContent;
-      if (hour === choice.firstHour) {
+      if (slot === choice.firstSlot) {
         b.classList.add('sch-range-start'); b.textContent = '開始';
-      } else if (hour === choice.lastHour && choice.complete) {
+      } else if (slot === choice.lastSlot && choice.complete) {
         b.classList.add('sch-range-end'); b.textContent = '結束';
       } else {
         b.classList.add('sch-range-middle'); b.textContent = '已選';
@@ -202,35 +202,35 @@
     internalChange = true;
     try {
       updateInput(dateInput(), choice.date);
-      updateInput(startInput(), time(choice.firstHour));
-      updateInput(endInput(), time(choice.lastHour + 1));
+      updateInput(startInput(), time(choice.firstSlot));
+      updateInput(endInput(), time(choice.lastSlot + 1));
     } finally { internalChange = false; }
     schedulePaint();
   }
-  // Capture the event before older 'select one single-hour cell' handlers.
+  // Capture the event before older 'select one single-slot cell' handlers.
   document.addEventListener('click', event => {
     const p = picker();
     const button = event.target.closest?.('#picker > button');
     if (!p || !button || button.disabled) return;
     const buttons = cells();
-    if (buttons.length !== DAYS * HOURS) return; // unknown new layout: do not override
+    if (buttons.length !== DAYS * ROWS) return; // unknown new layout: do not override
     const index = buttons.indexOf(button);
     if (index < 0) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     const day = index % DAYS;
-    const hour = START_HOUR + Math.floor(index / DAYS);
+    const slot = START_SLOT + Math.floor(index / DAYS);
     const date = dateForColumn(day);
 
     if (choice && !choice.complete && choice.date === date && choice.day === day) {
-      choice.firstHour = Math.min(choice.firstHour, hour);
-      choice.lastHour = Math.max(choice.lastHour, hour);
+      choice.firstSlot = Math.min(choice.firstSlot, slot);
+      choice.lastSlot = Math.max(choice.lastSlot, slot);
       choice.complete = true;
-      setNote('已選擇 ' + date + '，' + time(choice.firstHour) + '～' + time(choice.lastHour + 1) + '。整段已標示；再次點擊可重新選取。');
+      setNote('已選擇 ' + date + '，' + time(choice.firstSlot) + '～' + time(choice.lastSlot + 1) + '。整段已標示；再次點擊可重新選取。');
     } else {
       const switchedDay = choice && !choice.complete && choice.date !== date;
-      choice = { date, day, firstHour: hour, lastHour: hour, complete: false };
-      setNote((switchedDay ? '已切換日期，不能跨天接續。' : '') + '開始：' + date + ' ' + time(hour) + '。請再點同一天的結束時段。');
+      choice = { date, day, firstSlot: slot, lastSlot: slot, complete: false };
+      setNote((switchedDay ? '已切換日期，不能跨天接續。' : '') + '開始：' + date + ' ' + time(slot) + '。請再點同一天的結束時段。');
     }
     writeSelection();
   }, true);
@@ -279,22 +279,22 @@
 		<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
 		<label>日期
-			<input type="date" name="schedule_date" required value="{{ values.schedule_date or '' }}">
+			<input type="date" name="schedule_date" required {% if not slot %}min="{{ today }}"{% endif %} value="{{ values.schedule_date or '' }}">
 		</label>
 
 		<div>
-			<p>點選時段會自動帶入下面的時間（也可以手動輸入）</p>
-			<div class="sch-hourly-scroll" aria-label="每小時時段選擇">
+			<p>點選時段會自動帶入下面的時間（也可以手動輸入，以半小時為單位）</p>
+			<div class="sch-hourly-scroll" aria-label="每半小時時段選擇">
 <div id="picker" style="display:grid;grid-template-columns:104px repeat(5,minmax(76px,1fr));gap:6px;text-align:center"></div>
 </div>
 		</div>
 
 		<div class="ui-grid-2">
 			<label>開始時間
-				<input type="time" name="start_time" required value="{{ values.start_time or '' }}">
+				<input type="time" name="start_time" required min="08:00" max="20:30" step="1800" value="{{ values.start_time or '' }}">
 			</label>
 			<label>結束時間
-				<input type="time" name="end_time" required value="{{ values.end_time or '' }}">
+				<input type="time" name="end_time" required min="08:30" max="21:00" step="1800" value="{{ values.end_time or '' }}">
 			</label>
 		</div>
 
@@ -317,12 +317,11 @@
 (() => {
   const el = n => document.querySelector(`[name="${n}"]`), box = document.getElementById('picker');
   const date = el('schedule_date'), start = el('start_time'), end = el('end_time');
-  const times = Array.from({ length: 12 }, (_, index) => {
-    const a = `${String(index + 8).padStart(2, "0")}:00`;
-    const b = `${String(index + 9).padStart(2, "0")}:00`;
-    return [a, b];
-  });
+  // 08:00～21:00，每半小時一格
+  const clock = n => `${String(Math.floor(n / 2)).padStart(2, "0")}:${n % 2 ? "30" : "00"}`;
+  const times = Array.from({ length: 26 }, (_, index) => [clock(index + 16), clock(index + 17)]);
   const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const today = iso(new Date());
   const cell = (tag, text) => { const c = document.createElement(tag); c.textContent = text; box.append(c); return c; };
   const draw = () => {
     const mon = date.value ? new Date(date.value + 'T00:00') : new Date();
@@ -340,6 +339,7 @@
         const c = cell('button', on ? '已選' : '選');
         c.type = 'button';
         c.style.cssText = `border:0;border-radius:12px;padding:12px 4px;cursor:pointer;background:${on ? '#d6ccf5' : '#eaf5ef'}`;
+        if (iso(d) < today && !on) { c.disabled = true; c.textContent = '已過'; }   // 過去的日期不能選
         c.onclick = () => { date.value = iso(d); start.value = a; end.value = b; draw(); };
       });
     });
