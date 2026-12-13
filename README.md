@@ -427,7 +427,6 @@ user = require_login(request, roles=("admin",))     # 不是管理員 → 擋下
 
 ### 注意
 - 全景照片目前是 Pannellum 官方範例圖，之後會換成實拍照片。
-- 教A000、教A001、教A100、教A301 在教育學院，不在管院平面圖上，所以沒有平面圖位置。
 - 教室照片來自模組二的 `static/js/room-photos.js`。
 
 ## ✅ 規則總整理

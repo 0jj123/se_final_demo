@@ -135,20 +135,4 @@ window.ROOM_PHOTOS = {
             image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/B11.jpg',
             page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/530-109-21',
         },
-        '教A301': {
-            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/A301.jpg',
-            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/961-109-34',
-        },
-        '教A100': {
-            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/A100%E5%85%A7%E9%83%A8.jpg',
-            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/680-109-31',
-        },
-        '教A001': {
-            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/A001%E5%85%A7%E9%83%A8.jpg',
-            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/679-109-30',
-        },
-        '教A000': {
-            image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/A100%E5%85%A7%E9%83%A8.jpg',
-            page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/681-109-32',
-        },
     };
