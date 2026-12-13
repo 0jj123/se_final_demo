@@ -8,8 +8,8 @@ window.ROOM_PHOTOS = {
             page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/802-451-20',
         },
         '管443': {
-            // 示意圖，非實際教室：學校網站的照片已失效，之後換成實拍
-            image: '/static/images/rooms/pt1.png',
+            // 學校網站的照片已失效，改用自己拍的教室門口照片
+            image: '/static/images/rooms/443.jpeg',
         },
         '管432': {
             image: 'https://www.ibs.ncnu.edu.tw/images/about_us/space/432.jpg',
@@ -48,8 +48,8 @@ window.ROOM_PHOTOS = {
             page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/783-316-10',
         },
         '管312': {
-            // 示意圖，非實際教室：學校網站的照片已失效，之後換成實拍
-            image: '/static/images/rooms/pt2.jpeg',
+            // 學校網站的照片已失效，改用自己拍的教室門口照片
+            image: '/static/images/rooms/312.jpeg',
         },
         '管305': {
             image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/305-3.jpg',
@@ -76,8 +76,8 @@ window.ROOM_PHOTOS = {
             page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/342-109-10',
         },
         '管226': {
-            // 示意圖，非實際教室：學校網站的照片已失效，之後換成實拍
-            image: '/static/images/rooms/pt3.jpeg',
+            // 學校網站的照片已失效，改用自己拍的教室門口照片
+            image: '/static/images/rooms/226.jpeg',
         },
         '管217': {
             image: 'https://www.ibs.ncnu.edu.tw/images/resource/rooms/217-3.jpg',
@@ -96,8 +96,8 @@ window.ROOM_PHOTOS = {
             page: 'https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom/778-212-40',
         },
         '管210': {
-            // 示意圖，非實際教室：學校網站的照片已失效，之後換成實拍
-            image: '/static/images/rooms/pt4.jpg',
+            // 學校網站的照片已失效，改用自己拍的教室門口照片
+            image: '/static/images/rooms/210.jpeg',
         },
         '管207': {
             image: 'https://www.ibs.ncnu.edu.tw/images/about_us/space/207cut.jpg',
