@@ -384,12 +384,12 @@
         const code = roomCode(option);
         fixedName.textContent = option && option.value ? option.textContent.trim() : '請先選擇教室';
         const hasPhoto = setPhoto(fixedImage, fixedEmpty, code, option && option.value ? '這間教室尚未加入照片' : '選好教室後，照片會固定顯示在這裡');
-        // 沒有官方來源的是示意圖：不顯示來源連結，說明文字也跟著換
+        // 沒有官方來源的是自己拍的照片：不顯示來源連結，說明文字也跟著換
         const page = hasPhoto ? ROOM_PHOTOS[code].page : '';
         fixedSource.hidden = !page;
         if (page) fixedSource.href = page;
         else fixedSource.removeAttribute('href');
-        fixedNote.textContent = hasPhoto && !page ? '示意圖，非實際教室。' : officialNote;
+        fixedNote.textContent = hasPhoto && !page ? '教室門口實拍照片。' : officialNote;
     }
 
     // 使用自訂選單，才能在滑鼠移到選項時穩定預覽照片。
