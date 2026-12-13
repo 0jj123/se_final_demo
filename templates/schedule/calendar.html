@@ -52,11 +52,16 @@
 <div class="cal-layout">
 	<div id="calendar"></div>
 	<aside class="cal-side">
-		<h2>時間衝突 {{ pairs | length }}</h2>
+		<h2>時間衝突 {{ pairs | length + booking_pairs | length }}</h2>
 		{% for p in pairs[:5] %}
 		<p><strong>{{ p.schedule_date }} {{ p.a_start.strftime("%H:%M") }}</strong><br>{{ p.a_course }}（{{ p.a_room }}）<br>{{ p.b_course }}（{{ p.b_room }}）<br>
 		<a href="/schedule/calendar?date={{ p.schedule_date }}">在日曆查看</a></p>
-		{% else %}<p>目前沒有衝突。</p>{% endfor %}
+		{% endfor %}
+		{% for p in booking_pairs[:5] %}
+		<p><strong>{{ p.schedule_date }} {{ p.start_time.strftime("%H:%M") }}</strong><br>{{ p.course_name }}（{{ p.room_code }}）<br>已核准的預約 #{{ p.booking_id }}（{{ p.booking_start.strftime("%H:%M") }}–{{ p.booking_end.strftime("%H:%M") }}）<br>
+		<a href="/schedule/calendar?date={{ p.schedule_date }}">在日曆查看</a></p>
+		{% endfor %}
+		{% if not pairs and not booking_pairs %}<p>目前沒有衝突。</p>{% endif %}
 		<a class="ui-btn" href="/schedule/conflicts">全部衝突清單</a>
 	</aside>
 </div>
@@ -103,7 +108,7 @@
 				return;
 			}
 			if (data.conflicts && data.conflicts.length) {
-				alert("已儲存，但與以下課程時間衝突：\n" + data.conflicts.join("\n"));
+				alert("已儲存，但有以下時間衝突：\n" + data.conflicts.join("\n"));
 			}
 		} catch (error) {
 			alert("無法連線到伺服器，已還原。");
@@ -111,6 +116,20 @@
 			return;
 		}
 		calendar.refetchEvents();   // 重新整理衝突顏色
+		refreshConflicts();         // 重新整理右側衝突清單
+	}
+
+	// 重新抓這一頁，只換掉右側的衝突清單（日曆停留的週次和篩選不變）
+	async function refreshConflicts() {
+		try {
+			const response = await fetch("/schedule/calendar", { credentials: "same-origin", cache: "no-store" });
+			if (!response.ok) return;
+			const page = new DOMParser().parseFromString(await response.text(), "text/html");
+			const latest = page.querySelector(".cal-side");
+			if (latest) document.querySelector(".cal-side").replaceWith(latest);
+		} catch (error) {
+			console.error("衝突清單更新失敗", error);   // 課程已存檔，重新整理頁面即可看到最新清單
+		}
 	}
 
 	const calendar = new FullCalendar.Calendar(document.getElementById("calendar"), {

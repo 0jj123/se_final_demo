@@ -9,7 +9,12 @@
 	<a class="ui-btn" href="/schedule/calendar">週日曆</a>
 </div>
 
+{% if not pairs and not booking_pairs %}
+<div class="ui-alert ui-alert-success">目前沒有任何時間衝突。</div>
+{% endif %}
+
 {% if pairs %}
+<h2 style="font-size:18px;margin:0 0 12px">課程撞到課程（{{ pairs | length }}）</h2>
 <div class="ui-table-wrap">
 <table class="ui-table">
 	<thead>
@@ -37,7 +42,33 @@
 	</tbody>
 </table>
 </div>
-{% else %}
-<div class="ui-alert ui-alert-success">目前沒有任何時間衝突。</div>
+{% endif %}
+
+{% if booking_pairs %}
+<h2 style="font-size:18px;margin:24px 0 12px">課程撞到已核准的預約（{{ booking_pairs | length }}）</h2>
+<div class="ui-table-wrap">
+<table class="ui-table">
+	<thead>
+		<tr><th>日期</th><th>課程</th><th>預約</th><th>衝突原因</th><th>操作</th></tr>
+	</thead>
+	<tbody>
+	{% for p in booking_pairs %}
+		<tr>
+			<td>{{ p.schedule_date }}</td>
+			<td>
+				<a href="/schedule/courses/{{ p.course_id }}"><strong>{{ p.course_name }}</strong></a><br>
+				<span class="ui-muted">{{ p.start_time.strftime("%H:%M") }}–{{ p.end_time.strftime("%H:%M") }}｜{{ p.teacher_name or "未指派" }}</span>
+			</td>
+			<td>
+				<a href="/booking/admin"><strong>預約 #{{ p.booking_id }}</strong></a><br>
+				<span class="ui-muted">{{ p.booking_start.strftime("%H:%M") }}–{{ p.booking_end.strftime("%H:%M") }}｜{{ p.booking_user }}</span>
+			</td>
+			<td><span class="ui-tag ui-tag-danger">同教室 {{ p.room_code }}</span></td>
+			<td><a class="ui-btn ui-btn-sm" href="/schedule/calendar?date={{ p.schedule_date }}">在日曆查看</a></td>
+		</tr>
+	{% endfor %}
+	</tbody>
+</table>
+</div>
 {% endif %}
 {% endblock %}

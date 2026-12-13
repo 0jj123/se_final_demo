@@ -190,7 +190,7 @@
   <section class="ag-section ag-week" aria-labelledby="ag-week-heading">
     <div class="ag-section-title-row">
       <div><span class="ag-section-overline">02 / AVAILABILITY</span><h2 id="ag-week-heading">本週借用狀況</h2></div>
-      <p>橘色為已預約、黃色為待審核，不包含退件紀錄。</p>
+      <p>橘色為已預約、黃色為待審核、紫色為上課（不能預約），不包含退件紀錄。</p>
     </div>
     <div class="ag-week-scroll">
       <div class="ag-week-grid">
@@ -200,6 +200,15 @@
           <div class="ag-day-body">
             {% if user %}<button type="button" class="bk-pick" data-date="{{ day.date }}">＋ 預約</button>{% endif %}
             {% set ns = namespace(found=false) %}
+            {% for slot in course_slots %}
+              {% if slot.schedule_date.isoformat() == day.date %}
+                {% set ns.found = true %}
+                <div class="ag-slot" style="background:#e4dcfa;border-color:#b9a8ec;color:#3f2f7a">
+                  <strong>{{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}</strong>
+                  <span>上課：{{ slot.course_name }}</span>
+                </div>
+              {% endif %}
+            {% endfor %}
             {% for booking in bookings %}
               {% if booking.booking_date.isoformat() == day.date %}
                 {% set ns.found = true %}
