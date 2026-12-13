@@ -154,8 +154,9 @@
     img.src = info.image;
     box.hidden = false;
     head.classList.remove("no-photo");
-    source.querySelector("a").href = info.page;
-    source.hidden = false;
+    // 示意圖沒有官方來源，不顯示「照片來源」
+    if (info.page) source.querySelector("a").href = info.page;
+    source.hidden = !info.page;
   })();
 </script>
 {% if room.pano_url %}
