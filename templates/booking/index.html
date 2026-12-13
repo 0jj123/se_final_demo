@@ -186,7 +186,7 @@
           <div><span class="ag-overline">CURRENT VIEW</span><p class="booking-room-preview-title" id="booking-fixed-room-name">請先選擇教室</p></div>
           <a id="booking-fixed-room-source" class="booking-room-photo-source" href="#" target="_blank" rel="noopener noreferrer" hidden>查看照片來源 ↗</a>
         </div>
-        <p class="booking-room-preview-note">圖片取自暨南大學國企系公開網頁，實際空間狀況以校方為準。</p>
+        <p class="booking-room-preview-note" id="booking-fixed-room-note">圖片取自暨南大學國企系公開網頁，實際空間狀況以校方為準。</p>
       </aside>
     </div>
   </section>
@@ -361,6 +361,8 @@
     const fixedImage = document.getElementById('booking-fixed-room-photo');
     const fixedEmpty = document.getElementById('booking-fixed-room-empty');
     const fixedSource = document.getElementById('booking-fixed-room-source');
+    const fixedNote = document.getElementById('booking-fixed-room-note');
+    const officialNote = fixedNote.textContent;
 
     // 載入圖片失敗時顯示提示，不出現破圖。
     function setPhoto(imageElement, emptyElement, roomCode, emptyMessage) {
@@ -382,9 +384,12 @@
         const code = roomCode(option);
         fixedName.textContent = option && option.value ? option.textContent.trim() : '請先選擇教室';
         const hasPhoto = setPhoto(fixedImage, fixedEmpty, code, option && option.value ? '這間教室尚未加入照片' : '選好教室後，照片會固定顯示在這裡');
-        fixedSource.hidden = !hasPhoto;
-        if (hasPhoto) fixedSource.href = ROOM_PHOTOS[code].page;
+        // 沒有官方來源的是示意圖：不顯示來源連結，說明文字也跟著換
+        const page = hasPhoto ? ROOM_PHOTOS[code].page : '';
+        fixedSource.hidden = !page;
+        if (page) fixedSource.href = page;
         else fixedSource.removeAttribute('href');
+        fixedNote.textContent = hasPhoto && !page ? '示意圖，非實際教室。' : officialNote;
     }
 
     // 使用自訂選單，才能在滑鼠移到選項時穩定預覽照片。
