@@ -62,52 +62,213 @@
   .fc .fc-toolbar-title { font-size: 19px !important; }
 }
 </style>
+
+<style id="schedule-calendar-ui-refresh">
+  /* 右上角資訊：左側保留操作和篩選，右側放時間衝突摘要。 */
+  .cal-top-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 365px);
+    align-items: start;
+    gap: clamp(18px, 2.6vw, 34px);
+    margin: 12px 0 22px;
+  }
+  .cal-top-controls { min-width: 0; padding-top: 5px; }
+  .cal-top-controls .ui-actions { margin-bottom: 16px; }
+  .cal-top-controls .cal-toolbar { margin-bottom: 12px; }
+  .cal-top-controls > .ui-muted {
+    margin: 5px 0 0;
+    color: #64736d;
+    line-height: 1.85;
+    font-size: 14px;
+  }
+  .cal-top-layout .cal-side {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 18px 20px !important;
+    background: #f4f8f5 !important;
+    border: 1px solid #dbe8e0 !important;
+    border-radius: 16px !important;
+  }
+  .cal-conflict-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .cal-top-layout .cal-side h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.45;
+    color: #183a37;
+  }
+  .cal-conflict-count {
+    flex: none;
+    min-width: 33px;
+    padding: 3px 11px;
+    border-radius: 99px;
+    color: #244d41;
+    font-size: 16px;
+    text-align: center;
+    font-weight: 700;
+    background: #e0eee5;
+  }
+  .cal-conflict-empty { margin: 12px 0 14px; font-size: 14px; color: #63756b; }
+  .cal-conflict-items { max-height: 168px; overflow-y: auto; margin: 12px 0; padding-right: 3px; }
+  .cal-conflict-items p { margin: 0 0 12px; font-size: 13px; line-height: 1.65; color: #4b5f55; }
+  .cal-conflict-items a { color: #245949; }
+  .cal-conflict-all {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 36px;
+    box-sizing: border-box;
+    padding: 7px 14px;
+    border: 1px solid #ccdcd2;
+    border-radius: 10px;
+    background: #fff;
+    color: #183a37;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .cal-conflict-all:hover { background: #eaf2ec; border-color: #a7c4b3; }
+  @media (max-width: 980px) {
+    .cal-top-layout { grid-template-columns: minmax(0,1fr); gap: 14px; }
+    .cal-top-layout .cal-side { max-width: 100%; }
+  }
+
+  /* 排課拖曳確認視窗：延續預約模組的白底、墨綠、柔和圓角風格。 */
+  .cal-move-dialog {
+    box-sizing: border-box;
+    width: min(470px, calc(100vw - 28px));
+    max-width: none;
+    max-height: min(88vh, 660px);
+    margin: auto;
+    padding: 0;
+    color: #183a37;
+    background: #fffdfa;
+    border: 1px solid #e7e5de;
+    border-radius: 22px;
+    box-shadow: 0 22px 80px rgba(16, 35, 30, .20);
+    overflow-y: auto;
+  }
+  .cal-move-dialog::backdrop { background: rgba(22, 41, 36, .46); backdrop-filter: blur(3px); }
+  .cal-move-content { padding: clamp(22px, 4vw, 29px); }
+  .cal-move-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .cal-move-kicker { margin: 3px 0 0; color: #a6816e; font-size: 12px; font-weight: 700; letter-spacing: .16em; }
+  .cal-move-close {
+    flex: none; display: grid; place-items: center; width: 34px; height: 34px;
+    padding: 0; border: 0; border-radius: 50%; background: #f8f1ec;
+    color: #756964; font: 23px/1 Arial, sans-serif; cursor: pointer;
+  }
+  .cal-move-close:hover { background: #efe3d9; }
+  .cal-move-icon {
+    display: grid; place-items: center; width: 46px; height: 46px;
+    margin: 14px 0 12px; border-radius: 13px; background: #eaf4ef;
+    color: #183a37; font-size: 26px; font-weight: 600;
+  }
+  .cal-move-dialog h2 {
+    margin: 0 0 9px; color: #183a37;
+    font: 700 clamp(23px, 2.8vw, 27px)/1.35 'Noto Serif TC', 'Songti TC', serif;
+  }
+  .cal-move-desc { margin: 0 0 15px; color: #718078; font-size: 13px; line-height: 1.75; }
+  .cal-move-details { padding: 3px 18px; border: 1px solid #e8e8e2; border-radius: 16px; background: #f8f9f6; }
+  .cal-move-row { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 9px; align-items: center; padding: 11px 0; }
+  .cal-move-row + .cal-move-row { border-top: 1px solid #e6e8e2; }
+  .cal-move-label { color: #838a84; font-size: 13px; }
+  .cal-move-value { color: #24463b; font-size: 13px; font-weight: 650; line-height: 1.6; overflow-wrap: anywhere; }
+  .cal-move-new { color: #143e31; }
+  .cal-move-tip { margin: 14px 0 18px; padding-left: 11px; border-left: 3px solid #d1dfd4; color: #6b786f; font-size: 12px; line-height: 1.7; }
+  .cal-move-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 11px; }
+  .cal-move-actions button { min-height: 40px; padding: 8px 19px; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .cal-move-cancel { background: #fff; color: #40574e; border: 1px solid #dadfd9; }
+  .cal-move-cancel:hover { background: #f3f6f3; }
+  .cal-move-submit { background: #183a37; color: #fff; border: 1px solid #183a37; }
+  .cal-move-submit:hover { background: #285249; }
+  .cal-move-dialog button:focus-visible { outline: 3px solid #b1cfbd; outline-offset: 3px; }
+  @media (max-width: 520px) {
+    .cal-move-row { grid-template-columns: 75px minmax(0, 1fr); }
+    .cal-move-details { padding-inline: 15px; }
+    .cal-move-actions { flex-direction: column-reverse; }
+    .cal-move-actions button { width: 100%; }
+  }
+</style>
 {% endblock %}
 {% block content %}
 <header class="page-admin-head">
 	<p class="page-admin-label">管理員</p>
 	<h1 class="page-admin-title">排課週日曆</h1>
 </header>
-<div class="ui-actions" style="margin-bottom:16px;">
-	<a class="ui-btn" href="/schedule/conflicts">衝突清單</a>
+<div class="cal-top-layout">
+  <div class="cal-top-controls">
+    <div class="ui-actions">
+      <a class="ui-btn" href="/schedule/conflicts">衝突清單</a>
+    </div>
+    <div class="cal-toolbar ui-form" style="flex-direction: row">
+      <label>教室
+        <select id="filter-room">
+          <option value="">全部</option>
+          {% for r in rooms %}<option value="{{ r.id }}">{{ r.code }} {{ r.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>老師
+        <select id="filter-teacher">
+          <option value="">全部</option>
+          {% for t in teachers %}<option value="{{ t.id }}">{{ t.username }}</option>{% endfor %}
+        </select>
+      </label>
+      <span class="cal-legend">
+        <span style="background:#2f6b57"></span>正常
+        <span style="background:#b8472f"></span>有衝突
+      </span>
+    </div>
+    <p class="ui-muted">拖拉課程可以改日期與時間（以半小時為單位），拉長或縮短下緣可以改結束時間；點課程可以進入課程頁。</p>
+  </div>
+  <aside class="cal-side" aria-label="時間衝突摘要">
+    <div class="cal-conflict-heading">
+      <h2>時間衝突</h2>
+      <span class="cal-conflict-count">{{ pairs | length + booking_pairs | length }}</span>
+    </div>
+    {% if pairs or booking_pairs %}
+    <div class="cal-conflict-items">
+      {% for p in pairs[:5] %}
+      <p><strong>{{ p.schedule_date }} {{ p.a_start.strftime("%H:%M") }}</strong><br>{{ p.a_course }}（{{ p.a_room }}）<br>{{ p.b_course }}（{{ p.b_room }}）<br>
+      <a href="/schedule/calendar?date={{ p.schedule_date }}">在日曆查看</a></p>
+      {% endfor %}
+      {% for p in booking_pairs[:5] %}
+      <p><strong>{{ p.schedule_date }} {{ p.start_time.strftime("%H:%M") }}</strong><br>{{ p.course_name }}（{{ p.room_code }}）<br>已核准的預約 #{{ p.booking_id }}（{{ p.booking_start.strftime("%H:%M") }}–{{ p.booking_end.strftime("%H:%M") }}）<br>
+      <a href="/schedule/calendar?date={{ p.schedule_date }}">在日曆查看</a></p>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="cal-conflict-empty">目前沒有衝突。</p>
+    {% endif %}
+    <a class="cal-conflict-all" href="/schedule/conflicts">全部衝突清單</a>
+  </aside>
 </div>
-
-<div class="cal-toolbar ui-form" style="flex-direction: row">
-	<label>教室
-		<select id="filter-room">
-			<option value="">全部</option>
-			{% for r in rooms %}<option value="{{ r.id }}">{{ r.code }} {{ r.name }}</option>{% endfor %}
-		</select>
-	</label>
-	<label>老師
-		<select id="filter-teacher">
-			<option value="">全部</option>
-			{% for t in teachers %}<option value="{{ t.id }}">{{ t.username }}</option>{% endfor %}
-		</select>
-	</label>
-	<span class="cal-legend">
-		<span style="background:#2f6b57"></span>正常
-		<span style="background:#b8472f"></span>有衝突
-	</span>
-</div>
-<p class="ui-muted">拖拉課程可以改日期與時間（以半小時為單位），拉長或縮短下緣可以改結束時間；點課程可以進入課程頁。</p>
-
 <div class="cal-layout">
-	<div id="calendar"></div>
-	<aside class="cal-side">
-		<h2>時間衝突 {{ pairs | length + booking_pairs | length }}</h2>
-		{% for p in pairs[:5] %}
-		<p><strong>{{ p.schedule_date }} {{ p.a_start.strftime("%H:%M") }}</strong><br>{{ p.a_course }}（{{ p.a_room }}）<br>{{ p.b_course }}（{{ p.b_room }}）<br>
-		<a href="/schedule/calendar?date={{ p.schedule_date }}">在日曆查看</a></p>
-		{% endfor %}
-		{% for p in booking_pairs[:5] %}
-		<p><strong>{{ p.schedule_date }} {{ p.start_time.strftime("%H:%M") }}</strong><br>{{ p.course_name }}（{{ p.room_code }}）<br>已核准的預約 #{{ p.booking_id }}（{{ p.booking_start.strftime("%H:%M") }}–{{ p.booking_end.strftime("%H:%M") }}）<br>
-		<a href="/schedule/calendar?date={{ p.schedule_date }}">在日曆查看</a></p>
-		{% endfor %}
-		{% if not pairs and not booking_pairs %}<p>目前沒有衝突。</p>{% endif %}
-		<a class="ui-btn" href="/schedule/conflicts">全部衝突清單</a>
-	</aside>
+  <div id="calendar"></div>
 </div>
+
+<!-- 拖曳/縮放課程：自訂確認視窗，不再使用瀏覽器預設 confirm。 -->
+<dialog id="cal-move-dialog" class="cal-move-dialog" aria-labelledby="cal-move-title" aria-describedby="cal-move-desc">
+  <div class="cal-move-content">
+    <div class="cal-move-top">
+      <p class="cal-move-kicker">SCHEDULE / CONFIRMATION</p>
+      <button type="button" class="cal-move-close" id="cal-move-close" aria-label="關閉確認視窗">×</button>
+    </div>
+    <div class="cal-move-icon" aria-hidden="true">✓</div>
+    <h2 id="cal-move-title">確認調整這個時段？</h2>
+    <p id="cal-move-desc" class="cal-move-desc">請確認課程與時間，按下確認後才會儲存變更。</p>
+    <div class="cal-move-details">
+      <div class="cal-move-row"><span class="cal-move-label">課程資訊</span><strong class="cal-move-value" id="cal-move-course"></strong></div>
+      <div class="cal-move-row"><span class="cal-move-label">原本時段</span><strong class="cal-move-value" id="cal-move-before"></strong></div>
+      <div class="cal-move-row"><span class="cal-move-label">調整後</span><strong class="cal-move-value cal-move-new" id="cal-move-after"></strong></div>
+    </div>
+    <p class="cal-move-tip">確認後系統會重新檢查課程與教室的時間衝突。</p>
+    <form method="dialog" class="cal-move-actions">
+      <button type="submit" class="cal-move-cancel" value="cancel" id="cal-move-cancel">返回檢查</button>
+      <button type="submit" class="cal-move-submit" value="confirm" id="cal-move-submit">確認調整</button>
+    </form>
+  </div>
+</dialog>
 {% endblock %}
 
 {% block scripts %}
@@ -125,6 +286,41 @@
 	const toDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 	const toTime = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
+	// 使用原生 <dialog> 呈現網站風格確認視窗；取消後由 saveMove 還原拖曳結果。
+	const moveDialog = document.getElementById("cal-move-dialog");
+	const moveCourse = document.getElementById("cal-move-course");
+	const moveBefore = document.getElementById("cal-move-before");
+	const moveAfter = document.getElementById("cal-move-after");
+	const moveCancel = document.getElementById("cal-move-cancel");
+	const moveClose = document.getElementById("cal-move-close");
+	const formatPeriod = (ev) => ev && ev.start && ev.end
+		? `${toDate(ev.start)} ${toTime(ev.start)}–${toTime(ev.end)}`
+		: "未取得原本時間";
+
+	moveClose.addEventListener("click", () => moveDialog.close("cancel"));
+	moveDialog.addEventListener("click", (clickEvent) => {
+		if (clickEvent.target === moveDialog) moveDialog.close("cancel");
+	});
+
+	function askMoveConfirmation(event, oldEvent) {
+		moveCourse.textContent = event.title || "未命名課程";
+		moveBefore.textContent = formatPeriod(oldEvent);
+		moveAfter.textContent = formatPeriod(event);
+		return new Promise(resolve => {
+			// 極舊瀏覽器不支援 dialog 時，保留可操作的原生確認作為備援。
+			if (typeof moveDialog.showModal !== "function") {
+				resolve(window.confirm(`確定將「${event.title}」改為 ${formatPeriod(event)}？`));
+				return;
+			}
+			moveDialog.returnValue = "cancel";
+			moveDialog.addEventListener("close", () => {
+				resolve(moveDialog.returnValue === "confirm");
+			}, { once: true });
+			moveDialog.showModal();
+			moveCancel.focus();
+		});
+	}
+
 	async function saveMove(info) {
 		const { event } = info;
 		if (!event.end || toDate(event.start) !== toDate(event.end)) {
@@ -132,8 +328,8 @@
 			info.revert();
 			return;
 		}
-		const summary = `${toDate(event.start)} ${toTime(event.start)}–${toTime(event.end)}`;
-		if (!confirm(`將「${event.title}」改到 ${summary}？`)) {
+		const confirmed = await askMoveConfirmation(event, info.oldEvent);
+		if (!confirmed) {
 			info.revert();
 			return;
 		}
@@ -159,10 +355,10 @@
 			return;
 		}
 		calendar.refetchEvents();   // 重新整理衝突顏色
-		refreshConflicts();         // 重新整理右側衝突清單
+		refreshConflicts();         // 重新整理右上角衝突摘要
 	}
 
-	// 重新抓這一頁，只換掉右側的衝突清單（日曆停留的週次和篩選不變）
+	// 重新抓這一頁，只換掉右上角的衝突摘要（日曆停留的週次和篩選不變）
 	async function refreshConflicts() {
 		try {
 			const response = await fetch("/schedule/calendar", { credentials: "same-origin", cache: "no-store" });
