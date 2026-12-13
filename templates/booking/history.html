@@ -44,6 +44,15 @@
     color: #fff !important;
     border-color: #183a37;
   }
+
+  /* 取消預約說明往上移，縮短與蜜桃色標題區之間的距離。 */
+  .ag-page.ag-history .ag-history-section {
+    padding-top: 15px;
+  }
+  .ag-page.ag-history .bk-policy-small {
+    margin: 0 0 18px;
+  }
+
   @media (max-width: 590px) {
     .ag-page.ag-history .booking-hero-with-nav { padding: 24px 22px; }
     .ag-page.ag-history .booking-hero-tabs { gap: 8px; }
@@ -69,8 +78,8 @@
     {% elif request.query_params.get('cancelled') == '1' %}
     <div class="bk-history-note" role="status">✓ 預約已取消，教室時段及物品數量已釋放，紀錄仍會保留。</div>
     {% endif %}
-    <p class="bk-policy-small">待審核：開始前可取消；已核准：至少提前 12 小時可自行取消。時間不足請洽系辦處理。</p>
-    <div class="ag-section-title-row"><div><span class="ag-section-overline">01 / YOUR HISTORY</span><h2>申請紀錄</h2></div></div>
+    <p class="bk-policy-small">取消預約說明：待審核的預約可在開始前取消；已核准的預約須至少提前 12 小時自行取消。若距離開始時間不足 12 小時，請聯絡系辦協助處理。</p>
+    <div class="ag-section-title-row"><div><span class="ag-section-overline">01 / YOUR HISTORY</span><h2>申請紀錄</h2></div><a class="ag-text-link" href="/booking/">返回預約首頁 ↗</a></div>
     {% if bookings %}
     <div class="ag-table-scroll"><table class="ag-data-table ag-history-table">
       <thead><tr><th>編號</th><th>教室</th><th>日期與時間</th><th>借用物品</th><th>審核</th><th>借還狀態</th><th>審核意見</th><th>操作</th></tr></thead>

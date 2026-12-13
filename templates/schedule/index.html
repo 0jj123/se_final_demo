@@ -2,6 +2,38 @@
 {% import "schedule/_common.html" as ui %}
 {% block title %}志願排課{% endblock %}
 {% block content %}
+<style>
+  /* 管理時段：沿用淺米黃色，外形與左側「未排時段」標籤一致。 */
+  .ui-table .schedule-manage-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 28px;
+    padding: 4px 10px;
+    border: 1px solid #e8e2d1;
+    border-radius: 3px;
+    background: #f3efe3;
+    color: #826b44;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-decoration: none;
+    white-space: nowrap;
+    box-shadow: none;
+    transition: background-color .15s ease, border-color .15s ease;
+  }
+  .ui-table .schedule-manage-btn:hover {
+    background: #eae3cf;
+    border-color: #d9cda9;
+    color: #6b5531;
+    text-decoration: none;
+  }
+  .ui-table .schedule-manage-btn:focus-visible {
+    outline: 2px solid #94794c;
+    outline-offset: 2px;
+  }
+</style>
 {% if denied_message %}
 <section class="page-hero page-hero--schedule">
 	<h1>志願排課</h1>
@@ -33,7 +65,6 @@
 	</div>
 </section>
 {% endif %}
-
 <div class="ui-stats">
 	<div class="ui-stat"><p class="ui-stat-label">課程數</p><p class="ui-stat-value">{{ courses | length }}</p></div>
 	<div class="ui-stat"><p class="ui-stat-label">本週時段</p><p class="ui-stat-value">{{ week_slots }}</p></div>
@@ -41,7 +72,6 @@
 </div>
 
 {{ ui.flash_box(flash) }}
-
 {% if courses %}
 <div class="ui-table-wrap">
 <table class="ui-table">
@@ -67,7 +97,7 @@
 				{% elif c.slot_count == 0 %}<span class="ui-tag ui-tag-muted">未排時段</span>
 				{% else %}<span class="ui-tag ui-tag-ok">正常</span>{% endif %}
 			</td>
-			<td><a href="/schedule/courses/{{ c.id }}">管理時段</a></td>
+			<td><a class="schedule-manage-btn" href="/schedule/courses/{{ c.id }}">管理時段</a></td>
 		</tr>
 	{% endfor %}
 	</tbody>
@@ -78,7 +108,6 @@
 {% endif %}
 {% endif %}
 {% endblock %}
-
 {% block scripts %}
 {% if denied_message %}
 <script>
