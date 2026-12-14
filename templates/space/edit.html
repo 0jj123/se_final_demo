@@ -29,6 +29,9 @@
   <label>教室說明
     <textarea name="description" rows="4" maxlength="5000">{{ room.description or '' }}</textarea>
   </label>
+  <label>教室設備（用頓號或逗號分隔，可留空）
+    <input name="equipment" value="{{ (room.equipment or [])|join('、') }}" maxlength="2000" placeholder="投影機、白板、麥克風">
+  </label>
   <label>360 全景圖片網址（可留空）
     <input name="pano_url" value="{{ room.pano_url or '' }}" maxlength="255" placeholder="https://… 或 /static/panoramas/教室照片.jpg">
   </label>
@@ -57,6 +60,7 @@
       floor: optionalNumber("floor"),
       capacity: optionalNumber("capacity"),
       description: value("description"),
+      equipment: value("equipment"),
       pano_url: value("pano_url").trim(),
       token: token
     };

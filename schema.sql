@@ -268,6 +268,20 @@ UPDATE rooms
 SET pano_url = 'https://pannellum.org/images/alma.jpg'
 WHERE pano_url IS NULL OR pano_url = '';
 
+-- 3. 教室設備：每間教室固定有的設備（與模組二「可借用物品」不同）
+--    NULL 代表還沒設定；先依教室類型填入範例，管理員可在修改教室頁調整。
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS equipment TEXT[];
+
+UPDATE rooms SET equipment = CASE
+    WHEN name LIKE '%未來教室%' THEN ARRAY['互動觸控螢幕', '投影機', '無線投影', '可移動桌椅', '冷氣']
+    WHEN name LIKE '%會議廳%' THEN ARRAY['投影機', '投影布幕', '音響', '麥克風', '講台', '冷氣']
+    WHEN name LIKE '%個案%' THEN ARRAY['投影機', '投影布幕', '講桌電腦', '音響', '麥克風', '白板', '冷氣']
+    WHEN name LIKE '%會議室%' THEN ARRAY['電視螢幕', '會議桌', '白板', '冷氣']
+    WHEN name LIKE '%研討室%' THEN ARRAY['電視螢幕', '白板', '冷氣']
+    ELSE ARRAY['投影機', '投影布幕', '白板', '麥克風', '冷氣']
+END
+WHERE equipment IS NULL;
+
 -- ============================================================
 -- 只保留管院教室：刪掉舊資料庫裡的教育學院教室
 -- 有預約或排課紀錄的會跳過，不會刪到紀錄。可重複執行。

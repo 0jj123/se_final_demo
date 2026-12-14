@@ -1,3 +1,4 @@
+import re
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, Request, Depends, HTTPException, Form
 from fastapi.responses import RedirectResponse
@@ -76,6 +77,21 @@ def today_status(slots, now: datetime):
     }
 
 
+EQUIPMENT_SPLIT = re.compile(r"[、,，;；\n]+")
+
+
+def parse_equipment(text: str) -> list[str]:
+    """把「投影機、白板」這類文字拆成設備清單，去掉空白與重複。"""
+    items = []
+    for part in EQUIPMENT_SPLIT.split(text or ""):
+        part = part.strip()
+        if part and part not in items:
+            items.append(part[:30])
+    if len(items) > 30:
+        raise HTTPException(status_code=400, detail="設備最多 30 項")
+    return items
+
+
 def add_links(room, user):
     """替教室加上清單與詳細頁共用的按鈕網址。"""
     room = dict(room)
@@ -97,7 +113,7 @@ async def index(
     floor: str = "",
     conn=Depends(getDB),
 ):
-    # q 是使用者輸入的搜尋文字；avail、min_cap 是可用時間與容量篩選
+    # q 是使用者輸入的搜尋文字（教室編號、名稱、說明、設備）；avail、min_cap 是可用時間與容量篩選
     q = q.strip()
     avail = avail if avail in AVAILABILITY_OPTIONS else ""
     min_capacity = int(min_cap) if min_cap.isdigit() else None
@@ -110,19 +126,20 @@ async def index(
         cursor = await conn.execute(
             """
             SELECT id, code, name, floor, capacity, description,
-                   map_x, map_y, map_floor
+                   map_x, map_y, map_floor, equipment
             FROM rooms
             WHERE code ILIKE %s OR name ILIKE %s OR description ILIKE %s
+               OR EXISTS (SELECT 1 FROM unnest(equipment) AS e WHERE e ILIKE %s)
             ORDER BY code
             """,
-            (keyword, keyword, keyword),
+            (keyword, keyword, keyword, keyword),
         )
     else:
         # 沒有搜尋文字時，列出所有教室
         cursor = await conn.execute(
             """
             SELECT id, code, name, floor, capacity, description,
-                   map_x, map_y, map_floor
+                   map_x, map_y, map_floor, equipment
             FROM rooms
             ORDER BY code
             """
@@ -180,7 +197,7 @@ async def detail(
     cursor = await conn.execute(
         """
         SELECT id, code, name, floor, capacity,
-               description, pano_url, map_x, map_y, map_floor
+               description, pano_url, map_x, map_y, map_floor, equipment
         FROM rooms
         WHERE id = %s
         """,
@@ -240,7 +257,7 @@ async def admin_rooms(
     # 後端檢查：只有管理員可以使用
     user = require_login(request, roles=("admin",))
 
-    # q：搜尋教室編號、名稱、說明；floor：只看某一層（-1 代表 B1）
+    # q：搜尋教室編號、名稱、說明、設備；floor：只看某一層（-1 代表 B1）
     q = q.strip()
     floor_value = int(floor) if floor.lstrip("-").isdigit() else None
 
@@ -248,7 +265,8 @@ async def admin_rooms(
         """
         SELECT id, code, name, floor, capacity, map_x, map_y, map_floor
         FROM rooms
-        WHERE (%(q)s = '' OR code ILIKE %(kw)s OR name ILIKE %(kw)s OR description ILIKE %(kw)s)
+        WHERE (%(q)s = '' OR code ILIKE %(kw)s OR name ILIKE %(kw)s OR description ILIKE %(kw)s
+               OR EXISTS (SELECT 1 FROM unnest(equipment) AS e WHERE e ILIKE %(kw)s))
         ORDER BY code
         """,
         {"q": q, "kw": f"%{q}%"},
@@ -281,6 +299,7 @@ class RoomCreate(BaseModel):
     floor: int
     capacity: int = Field(ge=0)
     description: str = Field(default="", max_length=5000)
+    equipment: str = Field(default="", max_length=2000)
 
 
 # 顯示新增表單
@@ -317,8 +336,8 @@ async def create_room(
     cursor = await conn.execute(
         """
         INSERT INTO rooms
-            (code, name, floor, capacity, description)
-        VALUES (%s, %s, %s, %s, %s)
+            (code, name, floor, capacity, description, equipment)
+        VALUES (%s, %s, %s, %s, %s, %s)
         ON CONFLICT (code) DO NOTHING
         RETURNING id
         """,
@@ -328,6 +347,7 @@ async def create_room(
             data.floor,
             data.capacity,
             data.description.strip(),
+            parse_equipment(data.equipment),
         ),
     )
 
@@ -351,6 +371,7 @@ class RoomUpdate(BaseModel):
     floor: int | None = Field(default=None, ge=-2147483648, le=2147483647, strict=True)
     capacity: int | None = Field(default=None, ge=0, le=2147483647, strict=True)
     description: str = Field(default="", max_length=5000)
+    equipment: str = Field(default="", max_length=2000)
     pano_url: str = Field(default="", max_length=255)
     token: str = Field(min_length=1, max_length=200)
 
@@ -360,7 +381,7 @@ async def edit_room_page(request: Request, room_id: int, conn=Depends(getDB)):
     user = require_login(request, roles=("admin",))
     cursor = await conn.execute(
         """
-        SELECT id, code, name, floor, capacity, description, pano_url
+        SELECT id, code, name, floor, capacity, description, pano_url, equipment
         FROM rooms WHERE id = %s
         """,
         (room_id,),
@@ -407,11 +428,12 @@ async def update_room(
                 """
                 UPDATE rooms
                 SET code = %s, name = %s, floor = %s, capacity = %s,
-                    description = %s, pano_url = %s
+                    description = %s, equipment = %s, pano_url = %s
                 WHERE id = %s
                 RETURNING id
                 """,
-                (code, name, data.floor, data.capacity, data.description.strip(), pano_url or None, room_id),
+                (code, name, data.floor, data.capacity, data.description.strip(),
+                 parse_equipment(data.equipment), pano_url or None, room_id),
             )
             updated = await cursor.fetchone()
             if updated is None:
