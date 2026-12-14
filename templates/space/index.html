@@ -107,7 +107,7 @@
 
 <div class="room-list">
   {% for room in rooms %}
-  <article class="room-card" data-floor="{{ room.floor if room.floor is not none else '' }}" data-code="{{ room.code }}">
+  <article class="room-card" data-floor="{{ room.floor if room.floor is not none else '' }}" data-code="{{ room.code }}" data-photo="{{ room.photo_url }}">
     <a class="room-photo" href="/space/{{ room.id }}" hidden tabindex="-1" aria-hidden="true">
       <img alt="{{ room.code }} 教室照片" loading="lazy">
     </a>
@@ -145,11 +145,12 @@
 </div>
 <script src="/static/js/room-photos.js"></script>
 <script>
-// 教室照片沿用模組二的 room-photos.js（依教室編號對應），沒有照片的教室不顯示圖片區塊
+// 教室照片：管理員上傳的優先，其次沿用 room-photos.js（依教室編號對應），都沒有就不顯示圖片區塊
 (() => {
   const photos = window.ROOM_PHOTOS || {};
   document.querySelectorAll('.room-card').forEach(card => {
-    const info = photos[card.dataset.code], box = card.querySelector('.room-photo');
+    const info = card.dataset.photo ? { image: card.dataset.photo } : photos[card.dataset.code];
+    const box = card.querySelector('.room-photo');
     if (!info) return;
     const img = box.querySelector('img');
     img.onerror = () => { box.hidden = true; };

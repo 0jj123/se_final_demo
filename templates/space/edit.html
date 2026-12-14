@@ -7,6 +7,11 @@
   #editRoomForm label { display: grid; gap: 6px; }
   #editRoomForm input, #editRoomForm textarea, #editRoomForm button { padding: 10px; font: inherit; min-width: 0; }
   #message { min-height: 24px; }
+  .photo-card { max-width: 620px; margin-top: 28px; padding: 20px; border: 1px solid #dbe5de; border-radius: 18px; background: #fff; display: grid; gap: 12px; }
+  .photo-card h3 { margin: 0; }
+  .photo-preview { width: 100%; max-height: 300px; object-fit: contain; background: #f4f7f5; border-radius: 12px; }
+  .photo-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  #photoMessage { min-height: 22px; margin: 0; }
 </style>
 {% endblock %}
 {% block content %}
@@ -39,9 +44,23 @@
   <button class="ui-btn ui-btn-primary" type="submit">儲存修改</button>
 </form>
 <p id="message" role="status"></p>
+
+<section class="photo-card" aria-label="教室照片">
+  <h3>教室照片</h3>
+  <p class="ui-muted" id="photoState">{% if photo_url %}目前顯示的是管理員上傳的照片。{% else %}目前沒有上傳照片，顯示的是預設照片（沒有的話就不顯示）。{% endif %}</p>
+  <img class="photo-preview" id="photoPreview" alt="{{ room.code }} 教室照片" {% if not photo_url %}hidden{% endif %} src="{{ photo_url }}">
+  <input type="file" id="photoFile" accept="image/jpeg,image/png,image/webp,image/gif">
+  <p class="ui-muted">支援 JPG、PNG、WebP、GIF，最大 5 MB。選好檔案後按「上傳照片」，會馬上更新，不用再按儲存修改。</p>
+  <div class="photo-actions">
+    <button class="ui-btn ui-btn-primary" type="button" id="photoUpload">上傳照片</button>
+    <button class="ui-btn" type="button" id="photoRemove" {% if not photo_url %}hidden{% endif %}>移除上傳的照片</button>
+  </div>
+  <p id="photoMessage" role="status"></p>
+</section>
 </div>
 {% endblock %}
 {% block scripts %}
+<script src="/static/js/room-photos.js"></script>
 <script>
   const form = document.getElementById("editRoomForm");
   const message = document.getElementById("message");
@@ -87,6 +106,76 @@
       message.textContent = "無法確認儲存結果，請先查看教室清單再重試。";
     } finally {
       saveButton.disabled = false;
+    }
+  });
+
+  // ---------- 教室照片 ----------
+  const photoFile = document.getElementById("photoFile");
+  const photoPreview = document.getElementById("photoPreview");
+  const photoMessage = document.getElementById("photoMessage");
+  const photoState = document.getElementById("photoState");
+  const photoRemove = document.getElementById("photoRemove");
+  const photoUpload = document.getElementById("photoUpload");
+  // 沒有上傳照片時，預覽 room-photos.js 的預設照片
+  if (photoPreview.hidden) {
+    const info = (window.ROOM_PHOTOS || {})[{{ room.code | tojson }}];
+    if (info) { photoPreview.src = info.image; photoPreview.hidden = false; }
+  }
+  photoPreview.onerror = () => { photoPreview.hidden = true; };
+  // 選好檔案先在本機預覽，還沒上傳
+  photoFile.addEventListener("change", () => {
+    const file = photoFile.files[0];
+    if (!file) return;
+    photoPreview.src = URL.createObjectURL(file);
+    photoPreview.hidden = false;
+    photoMessage.textContent = "這是預覽，按「上傳照片」才會儲存。";
+  });
+  async function sendPhoto(url, body) {
+    const response = await fetch(url, { method: "POST", body });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "照片處理失敗，請再試一次。");
+    return result;
+  }
+  photoUpload.addEventListener("click", async () => {
+    const file = photoFile.files[0];
+    if (!file) { photoMessage.textContent = "請先選擇照片檔案。"; return; }
+    if (file.size > 5 * 1024 * 1024) { photoMessage.textContent = "照片不能超過 5 MB。"; return; }
+    const body = new FormData();
+    body.append("token", token);
+    body.append("file", file);
+    photoUpload.disabled = true;
+    photoMessage.textContent = "上傳中……";
+    try {
+      const result = await sendPhoto(`/space/admin/rooms/${roomId}/photo`, body);
+      photoPreview.src = result.photo_url;
+      photoPreview.hidden = false;
+      photoRemove.hidden = false;
+      photoFile.value = "";
+      photoState.textContent = "目前顯示的是管理員上傳的照片。";
+      photoMessage.textContent = "照片已上傳，教室清單、詳細頁、平面圖都會換成這張。";
+    } catch (error) {
+      photoMessage.textContent = error.message;
+    } finally {
+      photoUpload.disabled = false;
+    }
+  });
+  photoRemove.addEventListener("click", async () => {
+    if (!confirm("確定要移除上傳的照片嗎？")) return;
+    const body = new FormData();
+    body.append("token", token);
+    photoRemove.disabled = true;
+    try {
+      await sendPhoto(`/space/admin/rooms/${roomId}/photo/delete`, body);
+      photoRemove.hidden = true;
+      const info = (window.ROOM_PHOTOS || {})[{{ room.code | tojson }}];
+      photoPreview.hidden = !info;
+      if (info) photoPreview.src = info.image;
+      photoState.textContent = "目前沒有上傳照片，顯示的是預設照片（沒有的話就不顯示）。";
+      photoMessage.textContent = "已移除上傳的照片。";
+    } catch (error) {
+      photoMessage.textContent = error.message;
+    } finally {
+      photoRemove.disabled = false;
     }
   });
 </script>

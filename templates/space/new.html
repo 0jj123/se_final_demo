@@ -162,6 +162,10 @@
       <label>教室設備（用頓號或逗號分隔，可留空）
         <input name="equipment" maxlength="2000" placeholder="投影機、白板、麥克風">
       </label>
+      <label>教室照片（可留空，JPG／PNG／WebP／GIF，最大 5 MB）
+        <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+      </label>
+      <img id="newPhotoPreview" alt="照片預覽" hidden style="max-width:100%;max-height:240px;object-fit:contain;border-radius:12px;background:#f4f7f5;">
       <div class="room-form-actions">
         <button class="ui-btn ui-btn-primary" type="submit">儲存</button>
         <a class="ui-btn" href="/space/admin/rooms">取消</a>
@@ -176,6 +180,14 @@
 const form = document.getElementById("roomForm");
 const message = document.getElementById("message");
 const button = form.querySelector('button[type="submit"]');
+const csrfToken = {{ csrf_token | tojson }};
+const photoInput = form.elements.namedItem("photo");
+const photoPreview = document.getElementById("newPhotoPreview");
+photoInput.addEventListener("change", () => {
+  const file = photoInput.files[0];
+  photoPreview.hidden = !file;
+  if (file) photoPreview.src = URL.createObjectURL(file);
+});
 form.addEventListener("submit", async function (event) {
   event.preventDefault();
   const fields = form.elements;
@@ -189,6 +201,11 @@ form.addEventListener("submit", async function (event) {
   };
   if (!data.code || !data.name) {
     message.textContent = "請填寫教室編號與名稱。";
+    return;
+  }
+  const photo = photoInput.files[0];
+  if (photo && photo.size > 5 * 1024 * 1024) {
+    message.textContent = "照片不能超過 5 MB。";
     return;
   }
   button.disabled = true;
@@ -205,6 +222,20 @@ form.addEventListener("submit", async function (event) {
         ? result.detail
         : "資料格式不正確，請檢查輸入內容。";
       return;
+    }
+    if (photo) {
+      // 教室建立成功後再上傳照片；照片失敗時教室仍然保留，可到修改頁重傳
+      message.textContent = "教室已新增，正在上傳照片……";
+      const body = new FormData();
+      body.append("token", csrfToken);
+      body.append("file", photo);
+      const photoResponse = await fetch(`/space/admin/rooms/${result.id}/photo`, { method: "POST", body });
+      if (!photoResponse.ok) {
+        const photoResult = await photoResponse.json().catch(() => ({}));
+        message.textContent = "教室已新增，但照片上傳失敗："
+          + (typeof photoResult.detail === "string" ? photoResult.detail : "請到修改教室頁重新上傳。");
+        return;
+      }
     }
     window.location.href = "/space/admin/rooms";
   } catch (error) {

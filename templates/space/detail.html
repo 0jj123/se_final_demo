@@ -74,7 +74,7 @@
 <div class="space-nav"><a class="ui-btn" href="/space/">← 返回教室清單</a></div>
 
 <div class="room-detail">
-  <section class="room-head no-photo" id="roomHead" data-code="{{ room.code }}">
+  <section class="room-head no-photo" id="roomHead" data-code="{{ room.code }}" data-photo="{{ room.photo_url }}">
     <div class="room-head-photo" id="roomPhoto" hidden>
       <img alt="{{ room.code }} 教室照片">
     </div>
@@ -160,7 +160,8 @@
   // 教室照片沿用模組二的 room-photos.js（依教室編號對應）
   (() => {
     const head = document.getElementById("roomHead");
-    const info = (window.ROOM_PHOTOS || {})[head.dataset.code];
+    // 管理員上傳的照片優先，沒有才用 room-photos.js
+    const info = head.dataset.photo ? { image: head.dataset.photo } : (window.ROOM_PHOTOS || {})[head.dataset.code];
     if (!info) return;
     const box = document.getElementById("roomPhoto"), img = box.querySelector("img");
     const source = document.getElementById("photoSource");

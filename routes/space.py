@@ -1,7 +1,7 @@
 import re
 from pydantic import BaseModel, Field
-from fastapi import APIRouter, Request, Depends, HTTPException, Form
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Request, Depends, HTTPException, Form, UploadFile, File
+from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from psycopg import sql
 from psycopg.errors import UniqueViolation, ForeignKeyViolation
@@ -92,6 +92,32 @@ def parse_equipment(text: str) -> list[str]:
     return items
 
 
+# 上傳照片：只接受常見圖片格式，依檔案開頭判斷真正格式，不相信副檔名
+MAX_PHOTO_BYTES = 5 * 1024 * 1024
+PHOTO_SIGNATURES = {
+    b"\xff\xd8\xff": "image/jpeg",
+    b"\x89PNG\r\n\x1a\n": "image/png",
+    b"GIF87a": "image/gif",
+    b"GIF89a": "image/gif",
+}
+
+
+def detect_photo_type(data: bytes) -> str | None:
+    for signature, mime in PHOTO_SIGNATURES.items():
+        if data.startswith(signature):
+            return mime
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def photo_url(room) -> str:
+    """有上傳照片時回傳照片網址；版本號讓換照片後瀏覽器不會顯示舊圖。"""
+    if room.get("has_photo"):
+        return f"/space/{room['id']}/photo?v={room.get('photo_version') or 0}"
+    return ""
+
+
 def add_links(room, user):
     """替教室加上清單與詳細頁共用的按鈕網址。"""
     room = dict(room)
@@ -101,6 +127,7 @@ def add_links(room, user):
     )
     room["on_map"] = has_position(room) if "map_x" in room else False
     room["booking_url"] = booking_url(user, room["id"])
+    room["photo_url"] = photo_url(room)
     return room
 
 
@@ -126,7 +153,8 @@ async def index(
         cursor = await conn.execute(
             """
             SELECT id, code, name, floor, capacity, description,
-                   map_x, map_y, map_floor, equipment
+                   map_x, map_y, map_floor, equipment,
+                   photo_type IS NOT NULL AS has_photo, photo_version
             FROM rooms
             WHERE code ILIKE %s OR name ILIKE %s OR description ILIKE %s
                OR EXISTS (SELECT 1 FROM unnest(equipment) AS e WHERE e ILIKE %s)
@@ -139,7 +167,8 @@ async def index(
         cursor = await conn.execute(
             """
             SELECT id, code, name, floor, capacity, description,
-                   map_x, map_y, map_floor, equipment
+                   map_x, map_y, map_floor, equipment,
+                   photo_type IS NOT NULL AS has_photo, photo_version
             FROM rooms
             ORDER BY code
             """
@@ -197,7 +226,8 @@ async def detail(
     cursor = await conn.execute(
         """
         SELECT id, code, name, floor, capacity,
-               description, pano_url, map_x, map_y, map_floor, equipment
+               description, pano_url, map_x, map_y, map_floor, equipment,
+               photo_type IS NOT NULL AS has_photo, photo_version
         FROM rooms
         WHERE id = %s
         """,
@@ -310,7 +340,7 @@ async def new_room_page(request: Request):
     return templates.TemplateResponse(
         request,
         "space/new.html",
-        {"user": user},
+        {"user": user, "csrf_token": csrf_token(request)},
     )
 
 
@@ -376,12 +406,93 @@ class RoomUpdate(BaseModel):
     token: str = Field(min_length=1, max_length=200)
 
 
+# 顯示管理員上傳的教室照片
+@router.get("/{room_id}/photo")
+async def room_photo(room_id: int, conn=Depends(getDB)):
+    cursor = await conn.execute(
+        "SELECT photo, photo_type FROM rooms WHERE id = %s AND photo IS NOT NULL",
+        (room_id,),
+    )
+    row = await cursor.fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="這間教室沒有上傳照片")
+    return Response(
+        content=bytes(row["photo"]),
+        media_type=row["photo_type"],
+        headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+# 管理員上傳或更換教室照片
+@router.post("/admin/rooms/{room_id}/photo")
+async def upload_room_photo(
+    request: Request,
+    room_id: int,
+    token: str = Form(...),
+    file: UploadFile = File(...),
+    conn=Depends(getDB),
+):
+    require_login(request, roles=("admin",))
+    check_csrf(request, token)
+    data = await file.read(MAX_PHOTO_BYTES + 1)
+    if not data:
+        raise HTTPException(status_code=400, detail="請選擇照片檔案")
+    if len(data) > MAX_PHOTO_BYTES:
+        raise HTTPException(status_code=400, detail="照片不能超過 5 MB")
+    mime = detect_photo_type(data)
+    if mime is None:
+        raise HTTPException(status_code=400, detail="只接受 JPG、PNG、WebP、GIF 圖片")
+    cursor = await conn.execute(
+        """
+        UPDATE rooms
+        SET photo = %s, photo_type = %s, photo_version = photo_version + 1
+        WHERE id = %s
+        RETURNING id, photo_version
+        """,
+        (data, mime, room_id),
+    )
+    row = await cursor.fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="教室不存在或已被刪除")
+    await conn.commit()
+    return {
+        "message": "照片已上傳",
+        "photo_url": f"/space/{row['id']}/photo?v={row['photo_version']}",
+    }
+
+
+# 管理員移除上傳的照片（之後改回顯示 room-photos.js 的預設照片）
+@router.post("/admin/rooms/{room_id}/photo/delete")
+async def delete_room_photo(
+    request: Request,
+    room_id: int,
+    token: str = Form(...),
+    conn=Depends(getDB),
+):
+    require_login(request, roles=("admin",))
+    check_csrf(request, token)
+    cursor = await conn.execute(
+        """
+        UPDATE rooms
+        SET photo = NULL, photo_type = NULL, photo_version = photo_version + 1
+        WHERE id = %s
+        RETURNING id
+        """,
+        (room_id,),
+    )
+    if await cursor.fetchone() is None:
+        raise HTTPException(status_code=404, detail="教室不存在或已被刪除")
+    await conn.commit()
+    return {"message": "已移除上傳的照片"}
+
+
 @router.get("/admin/rooms/{room_id}/edit")
 async def edit_room_page(request: Request, room_id: int, conn=Depends(getDB)):
     user = require_login(request, roles=("admin",))
     cursor = await conn.execute(
         """
-        SELECT id, code, name, floor, capacity, description, pano_url, equipment
+        SELECT id, code, name, floor, capacity, description, pano_url, equipment,
+               photo_type IS NOT NULL AS has_photo, photo_version
         FROM rooms WHERE id = %s
         """,
         (room_id,),
@@ -392,7 +503,7 @@ async def edit_room_page(request: Request, room_id: int, conn=Depends(getDB)):
     return templates.TemplateResponse(
         request,
         "space/edit.html",
-        {"user": user, "room": room, "csrf_token": csrf_token(request)},
+        {"user": user, "room": room, "photo_url": photo_url(room), "csrf_token": csrf_token(request)},
     )
 
 
