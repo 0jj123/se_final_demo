@@ -160,10 +160,10 @@
 	<div class="schedule-denied-symbol" aria-hidden="true">!</div>
 	<h2 id="schedule-denied-title">無法使用排課功能</h2>
 	<p class="schedule-denied-desc" id="schedule-denied-desc">
-		{% if user %}目前帳號沒有排課權限，只有老師與管理員可以新增及管理課程。{% else %}請先登入老師或管理員帳號，再使用新增及管理課程功能。{% endif %}
+		目前帳號沒有排課權限，只有老師與管理員可以新增及管理課程。
 	</p>
 	<div class="schedule-denied-note">如需使用排課功能，請確認帳號身分與權限。</div>
-	<div class="schedule-denied-actions"><button type="button" id="schedule-denied-ok">{% if user %}我知道了{% else %}前往登入{% endif %}</button></div>
+	<div class="schedule-denied-actions"><button type="button" id="schedule-denied-ok">我知道了</button></div>
 </dialog>
 {% else %}
 {% if user.role == "admin" %}
@@ -234,7 +234,6 @@
 <script>
 (() => {
 	const dialog = document.getElementById("schedule-denied-dialog");
-	const target = {{ denied_target | tojson }};
 	if (!dialog) return;
 	const openNotice = () => {
 		if (typeof dialog.showModal === "function") {
@@ -257,10 +256,7 @@
 	dialog.addEventListener("click", event => {
 		if (event.target === dialog) closeNotice();
 	});
-	document.getElementById("schedule-denied-ok").addEventListener("click", () => {
-		closeNotice();
-		if (target) location.assign(target);
-	});
+	document.getElementById("schedule-denied-ok").addEventListener("click", closeNotice);
 })();
 </script>
 {% endif %}
