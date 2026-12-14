@@ -33,6 +33,114 @@
     outline: 2px solid #94794c;
     outline-offset: 2px;
   }
+
+  /* 排課權限不足：使用與預約系統一致的精簡白色彈窗 */
+  .schedule-denied-dialog {
+    box-sizing: border-box;
+    width: min(450px, calc(100% - 32px));
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 31px 32px 28px;
+    overflow-y: auto;
+    border: 1px solid #e6ece7;
+    border-radius: 22px;
+    background: #fffefa;
+    color: #23463c;
+    box-shadow: 0 28px 90px rgba(13, 39, 31, .19);
+  }
+  .schedule-denied-dialog::backdrop {
+    background: rgba(29, 53, 46, .38);
+    backdrop-filter: blur(3px);
+  }
+  .schedule-denied-dialog * { box-sizing: border-box; }
+  .schedule-denied-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 23px;
+  }
+  .schedule-denied-eyebrow {
+    color: #9a8170;
+    font-size: 12px;
+    letter-spacing: .13em;
+    font-weight: 700;
+  }
+  .schedule-denied-x {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #f6f1ed;
+    color: #67756b;
+    font-size: 23px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .schedule-denied-symbol {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    margin-bottom: 20px;
+    border-radius: 16px;
+    background: #eaf3ed;
+    color: #214739;
+    font-size: 28px;
+    font-weight: 700;
+  }
+  .schedule-denied-dialog h2 {
+    margin: 0 0 12px;
+    color: #193d32;
+    font-family: 'Noto Serif TC', 'Noto Sans TC', serif;
+    font-size: 27px;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .schedule-denied-desc {
+    margin: 0;
+    color: #64766d;
+    font-size: 15px;
+    line-height: 1.85;
+  }
+  .schedule-denied-note {
+    margin: 22px 0 0;
+    padding: 13px 15px;
+    border-radius: 12px;
+    background: #f4f7f3;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #50695d;
+  }
+  .schedule-denied-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 25px;
+  }
+  .schedule-denied-actions button {
+    min-height: 43px;
+    padding: 9px 22px;
+    border: 1px solid #183e34;
+    border-radius: 999px;
+    background: #183e34;
+    color: white;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .schedule-denied-actions button:hover { background: #285545; }
+  .schedule-denied-x:focus-visible,
+  .schedule-denied-actions button:focus-visible { outline: 3px solid #89ab97; outline-offset: 3px; }
+  @media (max-width: 480px) {
+    .schedule-denied-dialog { padding: 25px 23px 22px; border-radius: 18px; }
+    .schedule-denied-dialog h2 { font-size: 24px; }
+  }
 </style>
 {% if denied_message %}
 <section class="page-hero page-hero--schedule">
@@ -44,6 +152,19 @@
 <div class="ui-card">
 	<p style="margin-top: 0">登入老師或管理員帳號後，這裡會列出你的課程。</p>
 </div>
+<dialog class="schedule-denied-dialog" id="schedule-denied-dialog" aria-labelledby="schedule-denied-title" aria-describedby="schedule-denied-desc">
+	<div class="schedule-denied-top">
+		<span class="schedule-denied-eyebrow">SCHEDULE / ACCESS NOTICE</span>
+		<button type="button" class="schedule-denied-x" data-denied-close aria-label="關閉視窗">×</button>
+	</div>
+	<div class="schedule-denied-symbol" aria-hidden="true">!</div>
+	<h2 id="schedule-denied-title">無法使用排課功能</h2>
+	<p class="schedule-denied-desc" id="schedule-denied-desc">
+		{% if user %}目前帳號沒有排課權限，只有老師與管理員可以新增及管理課程。{% else %}請先登入老師或管理員帳號，再使用新增及管理課程功能。{% endif %}
+	</p>
+	<div class="schedule-denied-note">如需使用排課功能，請確認帳號身分與權限。</div>
+	<div class="schedule-denied-actions"><button type="button" id="schedule-denied-ok">{% if user %}我知道了{% else %}前往登入{% endif %}</button></div>
+</dialog>
 {% else %}
 {% if user.role == "admin" %}
 {# 管理員使用與「教室管理」一致的簡潔白底標題區 #}
@@ -111,14 +232,36 @@
 {% block scripts %}
 {% if denied_message %}
 <script>
-	document.querySelectorAll("[data-denied]").forEach((el) => {
-		el.addEventListener("click", (event) => {
+(() => {
+	const dialog = document.getElementById("schedule-denied-dialog");
+	const target = {{ denied_target | tojson }};
+	if (!dialog) return;
+	const openNotice = () => {
+		if (typeof dialog.showModal === "function") {
+			if (!dialog.open) dialog.showModal();
+		} else {
+			dialog.setAttribute("open", "");
+		}
+	};
+	const closeNotice = () => {
+		if (typeof dialog.close === "function" && dialog.open) dialog.close();
+		else dialog.removeAttribute("open");
+	};
+	document.querySelectorAll("[data-denied]").forEach(el => {
+		el.addEventListener("click", event => {
 			event.preventDefault();
-			alert({{ denied_message | tojson }});
-			const target = {{ denied_target | tojson }};
-			if (target) location.href = target;
+			openNotice();
 		});
 	});
+	dialog.querySelectorAll("[data-denied-close]").forEach(el => el.addEventListener("click", closeNotice));
+	dialog.addEventListener("click", event => {
+		if (event.target === dialog) closeNotice();
+	});
+	document.getElementById("schedule-denied-ok").addEventListener("click", () => {
+		closeNotice();
+		if (target) location.assign(target);
+	});
+})();
 </script>
 {% endif %}
 {% endblock %}

@@ -3,28 +3,187 @@
 {% block head %}
 <link rel="stylesheet" href="/static/css/space.css">
 <style>
-  .delete-room { max-width: 560px; padding: 24px; background: white; border: 1px solid #ddd; border-radius: 8px; }
-  .delete-room form, .delete-room label { display: grid; gap: 12px; }
-  .delete-room input, .delete-room button { padding: 10px; font: inherit; }
-  .delete-room button { background: #b42318; color: white; border: 0; cursor: pointer; }
-  .error { color: #b42318; }
+  /* 只作用於「確認刪除教室」頁，不影響其他模組 */
+  .space-delete-modal {
+    box-sizing: border-box;
+    width: min(480px, calc(100% - 32px));
+    max-width: none;
+    max-height: calc(100dvh - 36px);
+    margin: auto;
+    padding: 26px 28px 24px;
+    overflow-y: auto;
+    border: 1px solid #ebece7;
+    border-radius: 16px;
+    background: #fff;
+    color: #244039;
+    box-shadow: 0 24px 70px rgba(18, 34, 29, .18);
+  }
+  .space-delete-modal::backdrop {
+    background: rgba(36, 54, 47, .34);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+  }
+  .space-delete-modal * {
+    box-sizing: border-box;
+  }
+  .space-delete-modal h2 {
+    margin: 0 0 16px;
+    font-family: "Noto Serif TC", "Noto Sans TC", serif;
+    font-size: clamp(22px, 3vw, 25px);
+    line-height: 1.4;
+    font-weight: 700;
+    color: #183a37;
+  }
+  .space-delete-room-name {
+    margin: 0 0 12px;
+    color: #4f625b;
+    font-size: 16px;
+    line-height: 1.65;
+  }
+  .space-delete-room-name strong {
+    font-weight: 700;
+    color: #244239;
+  }
+  .space-delete-hint {
+    margin: 0 0 17px;
+    font-size: 14px;
+    line-height: 1.65;
+    color: #6b7a73;
+  }
+  .space-delete-modal label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 15px;
+    line-height: 1.7;
+    font-weight: 600;
+    color: #41564b;
+  }
+  .space-delete-modal input[name="confirm_code"] {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid #cad3cc;
+    border-radius: 11px;
+    outline: none;
+    background: #fff;
+    color: #223f34;
+    font: inherit;
+    font-size: 15px;
+    transition: border-color .2s ease, box-shadow .2s ease;
+  }
+  .space-delete-modal input[name="confirm_code"]:focus {
+    border-color: #7a9b89;
+    box-shadow: 0 0 0 3px rgba(122, 155, 137, .15);
+  }
+  .space-delete-error {
+    margin: 12px 0 0;
+    color: #ad4335;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .space-delete-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .space-delete-actions button {
+    box-sizing: border-box;
+    min-height: 40px;
+    margin: 0;
+    padding: 9px 16px;
+    border-radius: 5px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.35;
+    cursor: pointer;
+    transition: background-color .2s ease, box-shadow .2s ease;
+  }
+  .space-delete-actions .space-delete-cancel {
+    border: 1px solid #d5ddd6;
+    color: #284639;
+    background: #fff;
+  }
+  .space-delete-actions .space-delete-cancel:hover {
+    background: #f4f7f4;
+  }
+  .space-delete-actions .space-delete-confirm {
+    border: 1px solid #a34236;
+    background: #a34236;
+    color: #fff;
+  }
+  .space-delete-actions .space-delete-confirm:hover {
+    background: #8d3429;
+  }
+  .space-delete-actions button:focus-visible {
+    outline: 3px solid #9cc0ad;
+    outline-offset: 3px;
+  }
+  @media (max-width: 580px) {
+    .space-delete-modal {
+      width: calc(100% - 24px);
+      padding: 22px 20px;
+      border-radius: 14px;
+    }
+    .space-delete-actions button {
+      flex: 1;
+      padding-inline: 10px;
+    }
+  }
 </style>
 {% endblock %}
 {% block content %}
-<div class="space-ui">
-<section class="delete-room">
-  <h2>確認刪除教室</h2>
-  <p>準備刪除：<strong>{{ room.code }}｜{{ room.name }}</strong></p>
-  <p>這會永久移除這筆教室資料，無法從網頁復原。若已有關聯的使用紀錄，系統會阻止刪除。</p>
-  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-  <form action="/space/admin/rooms/{{ room.id }}/delete" method="post">
-    <input type="hidden" name="token" value="{{ csrf_token }}">
-    <label>請重新輸入教室編號「{{ room.code }}」
-      <input name="confirm_code" maxlength="20" autocomplete="off" required>
-    </label>
-    <button class="ui-btn ui-btn-solid-danger" type="submit">確認永久刪除</button>
-  </form>
-  <div class="space-nav"><a class="ui-btn" href="/space/admin/rooms">取消，返回教室管理</a></div>
-</section>
+<div class="space-ui space-delete-page">
+  <dialog class="space-delete-modal" id="space-delete-modal" aria-labelledby="space-delete-title" aria-describedby="space-delete-desc">
+    <h2 id="space-delete-title">確認刪除教室</h2>
+    <p class="space-delete-room-name">準備刪除：<strong>{{ room.code }}｜{{ room.name }}</strong></p>
+    <p class="space-delete-hint" id="space-delete-desc">刪除後將無法復原；若這間教室已有相關使用紀錄，系統會阻止刪除。</p>
+
+    <form action="/space/admin/rooms/{{ room.id }}/delete" method="post">
+      <input type="hidden" name="token" value="{{ csrf_token }}">
+      <label for="space-delete-code">請重新輸入教室編號「{{ room.code }}」以確認刪除</label>
+      <input id="space-delete-code" name="confirm_code" maxlength="20" autocomplete="off" required autofocus>
+      {% if error %}<p class="space-delete-error" role="alert">{{ error }}</p>{% endif %}
+      <div class="space-delete-actions">
+        <button class="space-delete-cancel" id="space-delete-cancel" type="button">取消</button>
+        <button class="space-delete-confirm" type="submit">確認永久刪除</button>
+      </div>
+    </form>
+  </dialog>
+
+  <noscript>
+    <p>此頁面的刪除確認視窗需要 JavaScript。請啟用 JavaScript 後重新整理。</p>
+    <a href="/space/admin/rooms">返回教室管理</a>
+  </noscript>
 </div>
+<script>
+(function () {
+  const modal = document.getElementById('space-delete-modal');
+  if (!modal) return;
+  const backUrl = '/space/admin/rooms';
+
+  document.getElementById('space-delete-cancel').addEventListener('click', function () {
+    window.location.assign(backUrl);
+  });
+
+  if (typeof modal.showModal === 'function') {
+    modal.addEventListener('cancel', function (event) {
+      event.preventDefault();
+      window.location.assign(backUrl);
+    });
+    modal.showModal();
+  } else {
+    // 舊瀏覽器退回置中顯示，不阻擋原本的表單送出。
+    modal.setAttribute('open', '');
+    modal.style.position = 'fixed';
+    modal.style.top = '50%';
+    modal.style.left = '50%';
+    modal.style.transform = 'translate(-50%, -50%)';
+    modal.style.zIndex = '9999';
+  }
+})();
+</script>
 {% endblock %}
