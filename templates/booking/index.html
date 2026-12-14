@@ -198,7 +198,7 @@
   <section class="ag-section ag-week" aria-labelledby="ag-week-heading">
     <div class="ag-section-title-row">
       <div><span class="ag-section-overline">02 / AVAILABILITY</span><h2 id="ag-week-heading">本週借用狀況</h2></div>
-      <p>橘色已預約、黃色{% if user and user.role in ['teacher', 'admin'] %}待審核{% else %}我的待審核{% endif %}、紫色上課</p>
+      <p>橘色已預約、黃色待審核、紫色上課</p>
     </div>
     <nav class="bk-week-nav" aria-label="切換週次">
       {% if prev_week %}
@@ -232,11 +232,10 @@
             {% for booking in bookings %}
               {% if booking.booking_date.isoformat() == day.date %}
                 {% set ns.found = true %}
-                {# visible_status 由後端依登入者身分判斷，原始審核狀態不會在其他使用者頁面暴露。 #}
-                {% set show_pending = booking.visible_status == 'pending' %}
-                <div class="ag-slot ag-slot-{{ 'pending' if show_pending else 'approved' }}">
+                {# 依資料庫實際審核狀態顯示：pending 為待審核、approved 為已預約。 #}
+                <div class="ag-slot ag-slot-{{ booking.status }}">
                   <strong>{{ booking.start_time.strftime('%H:%M') }}–{{ booking.end_time.strftime('%H:%M') }}</strong>
-                  <span>{{ '待審核' if show_pending else '已預約' }}</span>
+                  <span>{% if booking.status == 'pending' %}待審核{% elif booking.status == 'approved' %}已預約{% endif %}</span>
                 </div>
               {% endif %}
             {% endfor %}
