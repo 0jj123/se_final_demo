@@ -159,6 +159,9 @@
       <label>教室說明
         <textarea name="description" rows="4" maxlength="5000"></textarea>
       </label>
+      <label>教室設備（用頓號或逗號分隔，可留空）
+        <input name="equipment" maxlength="2000" placeholder="投影機、白板、麥克風">
+      </label>
       <div class="room-form-actions">
         <button class="ui-btn ui-btn-primary" type="submit">儲存</button>
         <a class="ui-btn" href="/space/admin/rooms">取消</a>
@@ -181,7 +184,8 @@ form.addEventListener("submit", async function (event) {
     name: fields.namedItem("name").value.trim(),
     floor: Number(fields.namedItem("floor").value),
     capacity: Number(fields.namedItem("capacity").value),
-    description: fields.namedItem("description").value
+    description: fields.namedItem("description").value,
+    equipment: fields.namedItem("equipment").value
   };
   if (!data.code || !data.name) {
     message.textContent = "請填寫教室編號與名稱。";

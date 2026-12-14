@@ -29,6 +29,9 @@
   .room-head-info h1 { margin:0; font:700 28px 'Noto Serif TC', serif; color:#183a37; }
   .room-facts { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
   .room-facts li { padding:6px 14px; border-radius:99px; background:#d6ebdf; color:#183a37; font-size:14px; font-weight:600; }
+  .equip-block h2 { margin:0 0 6px; font-size:14px; color:#4d5e54; font-weight:600; }
+  .equip-list { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
+  .equip-list li { padding:4px 12px; border-radius:999px; background:#eef3ef; color:#3f5a4b; font-size:13px; }
   .description { white-space:pre-wrap; color:#4d5e54; margin:0; overflow-wrap:anywhere; }
   .photo-source { font-size:12px; color:#7a887f; margin:0; }
   .room-head-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:auto; padding-top:6px; }
@@ -82,6 +85,12 @@
         <li>容納 {% if room.capacity is not none %}{{ room.capacity }} 人{% else %}未提供{% endif %}</li>
         {% if room.pano_url %}<li>有 360° 全景</li>{% endif %}
       </ul>
+      <div class="equip-block">
+        <h2>教室設備</h2>
+        {% if room.equipment %}
+        <ul class="equip-list">{% for e in room.equipment %}<li>{{ e }}</li>{% endfor %}</ul>
+        {% else %}<p class="description">尚未提供設備資料</p>{% endif %}
+      </div>
       <p class="description">{{ room.description or "暫無說明" }}</p>
       <p class="photo-source" id="photoSource" hidden>照片來源：<a target="_blank" rel="noopener">暨大國企系教室空間介紹</a></p>
       <div class="room-head-actions">
