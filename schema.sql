@@ -282,6 +282,11 @@ UPDATE rooms SET equipment = CASE
 END
 WHERE equipment IS NULL;
 
+-- 4. 教室照片：管理員在網站上傳的照片直接存在資料庫（沒有上傳的教室沿用 room-photos.js）
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS photo BYTEA;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS photo_type VARCHAR(30);
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS photo_version INT NOT NULL DEFAULT 0;
+
 -- ============================================================
 -- 只保留管院教室：刪掉舊資料庫裡的教育學院教室
 -- 有預約或排課紀錄的會跳過，不會刪到紀錄。可重複執行。

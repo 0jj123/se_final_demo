@@ -31,12 +31,12 @@
     {% if box %}
     <a class="map-area{% if box.left > 50 %} tip-right{% endif %}{% if box.top > 70 %} tip-up{% endif %}{% if selected_room == room.id %} selected{% endif %}"
        style="left: {{ box.left }}%; top: {{ box.top }}%; width: {{ box.width }}%; height: {{ box.height }}%;"
-       href="/space/{{ room.id }}" data-label="{{ room.code }}｜{{ room.name }}" data-id="{{ room.id }}" data-code="{{ room.code }}" data-capacity="{{ room.capacity or '未提供' }}"
+       href="/space/{{ room.id }}" data-label="{{ room.code }}｜{{ room.name }}" data-id="{{ room.id }}" data-code="{{ room.code }}" data-photo="{% if room.has_photo %}/space/{{ room.id }}/photo?v={{ room.photo_version }}{% endif %}" data-capacity="{{ room.capacity or '未提供' }}"
        aria-label="查看{{ room.code }}的詳細資訊"></a>
     {% else %}
     <a class="map-pin{% if selected_room == room.id %} selected{% endif %}"
        style="left: {{ room.map_x }}%; top: {{ room.map_y }}%;"
-       href="/space/{{ room.id }}" title="{{ room.code }}｜{{ room.name }}" data-id="{{ room.id }}" data-code="{{ room.code }}" data-capacity="{{ room.capacity or '未提供' }}"
+       href="/space/{{ room.id }}" title="{{ room.code }}｜{{ room.name }}" data-id="{{ room.id }}" data-code="{{ room.code }}" data-photo="{% if room.has_photo %}/space/{{ room.id }}/photo?v={{ room.photo_version }}{% endif %}" data-capacity="{{ room.capacity or '未提供' }}"
        aria-label="查看{{ room.code }}的詳細資訊">{{ room.code }}</a>
     {% endif %}
     {% endfor %}
@@ -82,7 +82,7 @@ mapRooms.forEach(pin => pin.addEventListener('click', e => {
   mapRooms.forEach(item => item.classList.toggle('selected', item === pin));
   document.getElementById('sideName').textContent = pin.dataset.label || pin.title;
   document.querySelector('#mapSide p').textContent = '{{ map.label }}・可容納 ' + pin.dataset.capacity + ' 人';
-  const img = document.getElementById('sidePhoto'), info = (window.ROOM_PHOTOS || {})[pin.dataset.code];
+  const img = document.getElementById('sidePhoto'), info = pin.dataset.photo ? { image: pin.dataset.photo } : (window.ROOM_PHOTOS || {})[pin.dataset.code];
   img.hidden = !info; if (info) { img.src = info.image; img.alt = pin.dataset.code + ' 教室照片'; }
   document.getElementById('sideDetail').href = '/space/' + pin.dataset.id;
   const bookUrl = '/booking/?room_id=' + pin.dataset.id;

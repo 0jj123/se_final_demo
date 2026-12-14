@@ -91,7 +91,8 @@ async def public_map(
         raise HTTPException(status_code=404, detail="此樓層尚未提供平面圖")
     cursor = await conn.execute(
         """
-        SELECT id, code, name, floor, capacity, map_x, map_y, map_floor
+        SELECT id, code, name, floor, capacity, map_x, map_y, map_floor,
+               photo_type IS NOT NULL AS has_photo, photo_version
         FROM rooms WHERE floor = %s ORDER BY code
         """,
         (floor,),
