@@ -21,7 +21,8 @@ FLOOR_MAPS = {
 }
 
 # 各教室在平面圖上的範圍：(樓層, 左, 上, 寬, 高)，單位是圖片寬高的百分比。
-# 對應目前的 static/floorplans 圖檔，換圖時要一起更新；沒列在這裡的教室會改用紅色標籤。
+# 對應目前的 static/floorplans 圖檔，換圖時要一起更新。
+# 管理員在設定位置頁拖曳出的框（rooms.map_w / map_h）優先；都沒有時用預設大小的框。
 ROOM_BOXES = {
     "管B11": (-1, 62.98, 27.48, 5.38, 16.55),
     "管B15": (-1, 62.98, 66.62, 5.38, 11.69),
@@ -69,15 +70,29 @@ def has_position(room):
     )
 
 
+# 沒有自訂框的新教室，用一般教室的大小，讓每間教室在平面圖上看起來一致
+DEFAULT_BOX_W = 5.38
+DEFAULT_BOX_H = 7.69
+
+
+def box_around(x, y, width, height):
+    """以 (x, y) 為中心的框，超出平面圖時往內收。"""
+    left = min(max(x - width / 2, 0), 100 - width)
+    top = min(max(y - height / 2, 0), 100 - height)
+    return {"left": round(left, 2), "top": round(top, 2), "width": round(width, 2), "height": round(height, 2)}
+
+
 def room_box(room):
-    """回傳教室的範圍框；沒有框，或標記已被管理員移到框外時回傳 None。"""
+    """回傳已標記教室的範圍框：自訂框 → 內建框 → 預設大小的框。"""
+    if room.get("map_w") and room.get("map_h"):
+        return box_around(room["map_x"], room["map_y"], room["map_w"], room["map_h"])
     box = ROOM_BOXES.get(room["code"])
-    if box is None or box[0] != room["floor"]:
-        return None
-    _, left, top, width, height = box
-    if not (left <= room["map_x"] <= left + width and top <= room["map_y"] <= top + height):
-        return None
-    return {"left": left, "top": top, "width": width, "height": height}
+    if box is not None and box[0] == room["floor"]:
+        _, left, top, width, height = box
+        # 標記還在內建框裡才用內建框；被管理員移走就改用新位置的預設框
+        if left <= room["map_x"] <= left + width and top <= room["map_y"] <= top + height:
+            return {"left": left, "top": top, "width": width, "height": height}
+    return box_around(room["map_x"], room["map_y"], DEFAULT_BOX_W, DEFAULT_BOX_H)
 
 
 @router.get("/map")
@@ -91,7 +106,7 @@ async def public_map(
         raise HTTPException(status_code=404, detail="此樓層尚未提供平面圖")
     cursor = await conn.execute(
         """
-        SELECT id, code, name, floor, capacity, map_x, map_y, map_floor,
+        SELECT id, code, name, floor, capacity, map_x, map_y, map_floor, map_w, map_h,
                photo_type IS NOT NULL AS has_photo, photo_version
         FROM rooms WHERE floor = %s ORDER BY code
         """,
@@ -117,7 +132,7 @@ async def position_page(request: Request, room_id: int, conn=Depends(getDB)):
     user = require_login(request, roles=("admin",))
     cursor = await conn.execute(
         """
-        SELECT id, code, name, floor, map_x, map_y, map_floor
+        SELECT id, code, name, floor, map_x, map_y, map_floor, map_w, map_h
         FROM rooms WHERE id = %s
         """, (room_id,),
     )
@@ -129,6 +144,8 @@ async def position_page(request: Request, room_id: int, conn=Depends(getDB)):
         {
             "user": user, "room": room, "map": FLOOR_MAPS.get(room["floor"]),
             "has_position": has_position(room), "map_source": MAP_SOURCE,
+            "box": room_box(room) if has_position(room) else None,
+            "default_box": {"width": DEFAULT_BOX_W, "height": DEFAULT_BOX_H},
             "csrf_token": csrf_token(request),
         },
     )
@@ -138,6 +155,9 @@ class PositionData(BaseModel):
     floor: Literal[-1, 1, 2, 3, 4, 5]
     x: float = Field(ge=0, le=100, allow_inf_nan=False)
     y: float = Field(ge=0, le=100, allow_inf_nan=False)
+    # 框的寬高（%）；沒給就用預設大小
+    w: float | None = Field(default=None, ge=0.5, le=50, allow_inf_nan=False)
+    h: float | None = Field(default=None, ge=0.5, le=50, allow_inf_nan=False)
     token: str = Field(min_length=1, max_length=200)
 
 
@@ -147,9 +167,9 @@ async def save_position(request: Request, room_id: int, data: PositionData, conn
     check_csrf(request, data.token)
     cursor = await conn.execute(
         """
-        UPDATE rooms SET map_x = %s, map_y = %s, map_floor = %s
+        UPDATE rooms SET map_x = %s, map_y = %s, map_floor = %s, map_w = %s, map_h = %s
         WHERE id = %s AND floor = %s RETURNING id
-        """, (data.x, data.y, data.floor, room_id, data.floor),
+        """, (data.x, data.y, data.floor, data.w, data.h, room_id, data.floor),
     )
     updated = await cursor.fetchone()
     if updated is None:
@@ -167,7 +187,7 @@ async def clear_position(request: Request, room_id: int, data: ClearPositionData
     require_login(request, roles=("admin",))
     check_csrf(request, data.token)
     cursor = await conn.execute(
-        "UPDATE rooms SET map_x = NULL, map_y = NULL, map_floor = NULL WHERE id = %s RETURNING id",
+        "UPDATE rooms SET map_x = NULL, map_y = NULL, map_floor = NULL, map_w = NULL, map_h = NULL WHERE id = %s RETURNING id",
         (room_id,),
     )
     if await cursor.fetchone() is None:
