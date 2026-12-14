@@ -30,6 +30,9 @@
   .room-card { display:flex; flex-direction:column; }
   .room-meta { display:flex; flex-wrap:wrap; gap:6px 14px; color:#4d5e54; font-size:14px; }
   .room-desc { color:#6b7a70; font-size:14px; }
+  .equip-list { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
+  .equip-list li { padding:3px 10px; border-radius:999px; background:#eef3ef; color:#3f5a4b; font-size:12.5px; }
+  .equip-list li.is-match { background:#183a37; color:#fff; }
   .room-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:auto; padding-top:14px; }
   .room-actions .ui-btn { flex:1 1 auto; }
 
@@ -124,6 +127,11 @@
         {%- else %}今天已登記：{% for s in room.today.slots %}{{ s.start_time.strftime('%H:%M') }}–{{ s.end_time.strftime('%H:%M') }}{% if not loop.last %}、{% endif %}{% endfor %}{% endif -%}
       </span>
     </div>
+    {% if room.equipment %}
+    <ul class="equip-list" aria-label="教室設備">
+      {% for e in room.equipment %}<li{% if q and q|lower in e|lower %} class="is-match"{% endif %}>{{ e }}</li>{% endfor %}
+    </ul>
+    {% endif %}
     <p class="room-desc">{{ room.description or "暫無說明" }}</p>
     <div class="room-actions">
       <a class="ui-btn ui-btn-sm" href="/space/{{ room.id }}">詳情與 360°</a>
