@@ -287,6 +287,11 @@ ALTER TABLE rooms ADD COLUMN IF NOT EXISTS photo BYTEA;
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS photo_type VARCHAR(30);
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS photo_version INT NOT NULL DEFAULT 0;
 
+-- 5. 平面圖範圍框：管理員設定位置時拖曳出的框大小（寬、高，單位是圖片的百分比）。
+--    NULL 代表沒有自訂，原有教室沿用程式內建的框，新教室用預設大小的框。
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS map_w REAL;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS map_h REAL;
+
 -- ============================================================
 -- 只保留管院教室：刪掉舊資料庫裡的教育學院教室
 -- 有預約或排課紀錄的會跳過，不會刪到紀錄。可重複執行。

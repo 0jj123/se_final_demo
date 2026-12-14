@@ -8,9 +8,13 @@ document.querySelectorAll("[data-map-zoom]").forEach(button => {
 const positionForm = document.getElementById("positionForm");
 if (positionForm) {
   const canvas = document.getElementById("mapCanvas");
-  const pin = document.getElementById("positionPin");
+  const boxEl = document.getElementById("positionBox");
   const xInput = document.getElementById("mapX");
   const yInput = document.getElementById("mapY");
+  const wInput = document.getElementById("mapW");
+  const hInput = document.getElementById("mapH");
+  const defaultW = Number(positionForm.dataset.defaultW);
+  const defaultH = Number(positionForm.dataset.defaultH);
   const saveButton = document.getElementById("savePosition");
   const clearButton = document.getElementById("clearPosition");
   const message = document.getElementById("positionMessage");
@@ -18,29 +22,63 @@ if (positionForm) {
   const floor = Number(positionForm.dataset.floor);
   const token = positionForm.elements.namedItem("token").value;
 
+  const inputs = [xInput, yInput, wInput, hInput];
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  // 依欄位的中心點與寬高畫出預覽框（跟公開平面圖的框長得一樣）
   function refreshPin() {
-    const valid = xInput.value !== "" && yInput.value !== ""
-      && xInput.checkValidity() && yInput.checkValidity();
+    const valid = inputs.every(input => input.value !== "" && input.checkValidity());
     saveButton.disabled = !valid;
-    pin.hidden = !valid;
-    if (valid) {
-      pin.style.left = `${Number(xInput.value)}%`;
-      pin.style.top = `${Number(yInput.value)}%`;
-    }
+    boxEl.hidden = !valid;
+    if (!valid) return;
+    const w = Number(wInput.value), h = Number(hInput.value);
+    const left = clamp(Number(xInput.value) - w / 2, 0, 100 - w);
+    const top = clamp(Number(yInput.value) - h / 2, 0, 100 - h);
+    Object.assign(boxEl.style, { left: `${left}%`, top: `${top}%`, width: `${w}%`, height: `${h}%` });
   }
 
-  canvas.addEventListener("click", event => {
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const x = Math.max(0, Math.min(100, (event.clientX - rect.left) / rect.width * 100));
-    const y = Math.max(0, Math.min(100, (event.clientY - rect.top) / rect.height * 100));
-    xInput.value = x.toFixed(2);
-    yInput.value = y.toFixed(2);
+  function setBox(x1, y1, x2, y2) {
+    xInput.value = ((x1 + x2) / 2).toFixed(2);
+    yInput.value = ((y1 + y2) / 2).toFixed(2);
+    wInput.value = Math.max(Math.abs(x2 - x1), 0.5).toFixed(2);
+    hInput.value = Math.max(Math.abs(y2 - y1), 0.5).toFixed(2);
     refreshPin();
-    message.textContent = "已選取位置，按儲存後才會更新公開平面圖。";
+  }
+
+  function pointOf(event) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: clamp((event.clientX - rect.left) / rect.width * 100, 0, 100),
+      y: clamp((event.clientY - rect.top) / rect.height * 100, 0, 100),
+    };
+  }
+
+  // 按住拖曳畫框；只點一下（幾乎沒移動）就用預設大小、以點的位置為中心
+  let start = null;
+  canvas.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    start = pointOf(event);
+    canvas.setPointerCapture(event.pointerId);
   });
-  xInput.addEventListener("input", refreshPin);
-  yInput.addEventListener("input", refreshPin);
+  canvas.addEventListener("pointermove", event => {
+    if (!start) return;
+    const p = pointOf(event);
+    if (Math.abs(p.x - start.x) > 0.3 || Math.abs(p.y - start.y) > 0.3) setBox(start.x, start.y, p.x, p.y);
+  });
+  canvas.addEventListener("pointerup", event => {
+    if (!start) return;
+    const p = pointOf(event);
+    if (Math.abs(p.x - start.x) < 0.5 && Math.abs(p.y - start.y) < 0.5) {
+      setBox(p.x - defaultW / 2, p.y - defaultH / 2, p.x + defaultW / 2, p.y + defaultH / 2);
+      message.textContent = "已用預設大小框住，按儲存後才會更新公開平面圖。也可以按住拖曳框出實際範圍。";
+    } else {
+      setBox(start.x, start.y, p.x, p.y);
+      message.textContent = "已框出教室範圍，按儲存後才會更新公開平面圖。";
+    }
+    start = null;
+  });
+  inputs.forEach(input => input.addEventListener("input", refreshPin));
   refreshPin();
 
   async function sendPosition(url, data) {
@@ -70,7 +108,8 @@ if (positionForm) {
     event.preventDefault();
     if (!positionForm.reportValidity()) return;
     sendPosition(`/space/admin/rooms/${roomId}/position`, {
-      x: Number(xInput.value), y: Number(yInput.value), floor, token
+      x: Number(xInput.value), y: Number(yInput.value),
+      w: Number(wInput.value), h: Number(hInput.value), floor, token
     });
   });
   clearButton.addEventListener("click", () => {

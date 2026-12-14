@@ -22,6 +22,9 @@
 .map-note { color: #52647c; line-height: 1.7; }
 .position-editor .map-canvas { cursor: crosshair; }
 .position-editor .map-pin { pointer-events: none; }
+.position-editor .position-box { pointer-events: none; background: rgba(23, 78, 166, .12); }
+.position-editor .position-box::after { display: block; }
+.position-editor .map-canvas { user-select: none; touch-action: none; }
 .position-controls { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
 .position-controls button { padding: 10px 16px; font: inherit; cursor: pointer; }
 .map-room-list { line-height: 2; }
