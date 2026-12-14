@@ -97,6 +97,29 @@
     font-weight: 700;
     white-space: nowrap;
   }
+  /* 教室選擇器：只替換原本字元箭頭，不改動選單、日期與預約功能。 */
+  .ag-page.ag-booking .booking-room-picker-trigger {
+    position: relative;
+    padding-right: 46px;
+    text-align: left;
+  }
+  .ag-page.ag-booking .booking-room-picker-trigger::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 20px;
+    width: 8px;
+    height: 8px;
+    box-sizing: border-box;
+    border-right: 1.8px solid #31544a;
+    border-bottom: 1.8px solid #31544a;
+    transform: translateY(-70%) rotate(45deg);
+    transition: transform .15s ease;
+    pointer-events: none;
+  }
+  .ag-page.ag-booking .booking-room-picker-trigger[aria-expanded="true"]::after {
+    transform: translateY(-25%) rotate(225deg);
+  }
 </style>
 {% endblock %}
 {% block content %}
@@ -209,6 +232,7 @@
             {% for booking in bookings %}
               {% if booking.booking_date.isoformat() == day.date %}
                 {% set ns.found = true %}
+                {# 依資料庫實際審核狀態顯示：pending 為待審核、approved 為已預約。 #}
                 <div class="ag-slot ag-slot-{{ booking.status }}">
                   <strong>{{ booking.start_time.strftime('%H:%M') }}–{{ booking.end_time.strftime('%H:%M') }}</strong>
                   <span>{% if booking.status == 'pending' %}待審核{% elif booking.status == 'approved' %}已預約{% endif %}</span>
@@ -372,7 +396,7 @@
     trigger.className = 'booking-room-picker-trigger';
     trigger.setAttribute('aria-haspopup', 'listbox');
     trigger.setAttribute('aria-expanded', 'false');
-    trigger.textContent = '請選擇教室　⌄';
+    trigger.textContent = '請選擇教室';
     const menu = document.createElement('div');
     menu.className = 'booking-room-menu';
     menu.hidden = true;
@@ -451,7 +475,7 @@
 
     select.addEventListener('change', () => {
         const option = select.selectedOptions[0];
-        trigger.textContent = option && option.value ? option.textContent.trim() + '　⌄' : '請選擇教室　⌄';
+        trigger.textContent = option && option.value ? option.textContent.trim() : '請選擇教室';
         updateFixed(option);
     });
 
