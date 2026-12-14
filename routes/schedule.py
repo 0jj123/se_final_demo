@@ -32,7 +32,7 @@ def login_url(next_path: str = "/schedule/") -> str:
 
 def check_access(request: Request, admin_only: bool = False):
 	"""檢查是否可以使用排課功能（admin_only=True 時只限管理員）。
-	沒權限時不回傳 JSON 錯誤，而是回傳一個會跳出提示視窗、再轉頁的畫面。"""
+	還沒登入就直接轉到登入頁；已登入但身分不符，則回傳會跳出提示視窗的畫面。"""
 	user = get_current_user(request)
 	roles = ("admin",) if admin_only else ALLOWED_ROLES
 	if user and user.get("role") in roles:
@@ -42,14 +42,12 @@ def check_access(request: Request, admin_only: bool = False):
 		back = request.url.path
 		if request.method == "GET" and request.url.query:
 			back += "?" + request.url.query
-		message, target = NOT_LOGGED_IN, login_url(back if request.method == "GET" else "/schedule/")
-	else:
-		message, target = (ADMIN_ONLY if admin_only else WRONG_ROLE), "/schedule/"
+		return None, RedirectResponse(login_url(back if request.method == "GET" else "/schedule/"), status_code=303)
 	response = templates.TemplateResponse(
 		request,
 		"schedule/need_login.html",
-		{"user": user, "message": message, "target": target},
-		status_code=401 if not user else 403,
+		{"user": user, "message": ADMIN_ONLY if admin_only else WRONG_ROLE, "target": "/schedule/"},
+		status_code=403,
 	)
 	return user, response
 
@@ -269,12 +267,13 @@ async def parse_teacher_id(conn, form, user):
 @router.get("/")
 async def index(request: Request, conn=Depends(getDB)):
 	user = get_current_user(request)
-	if not user or user.get("role") not in ALLOWED_ROLES:
-		# 沒權限也正常顯示頁面；按下任何操作時才跳出提示
+	if not user:
+		return RedirectResponse(login_url("/schedule/"), status_code=303)
+	if user.get("role") not in ALLOWED_ROLES:
+		# 一般使用者也正常顯示頁面；按下任何操作時才跳出提示
 		return render(request, "index.html", {
 			"courses": [],
-			"denied_message": WRONG_ROLE if user else NOT_LOGGED_IN,
-			"denied_target": "" if user else login_url("/schedule/"),
+			"denied_message": WRONG_ROLE,
 		})
 
 	# 管理員看全部課程；老師只看自己的
