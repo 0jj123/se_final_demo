@@ -260,6 +260,21 @@ async def parse_teacher_id(conn, form, user):
 	return teacher_id, ""
 
 
+async def has_duplicate_name(conn, name, teacher_id, exclude_course_id=None):
+	"""同一位老師（或同為未指派）不能有同名課程；忽略英文大小寫。"""
+	cursor = await conn.execute(
+		"""
+		SELECT 1 FROM courses
+		WHERE LOWER(name) = LOWER(%s)
+		  AND teacher_id IS NOT DISTINCT FROM %s
+		  AND (%s::int IS NULL OR id <> %s)
+		LIMIT 1
+		""",
+		(name, teacher_id, exclude_course_id, exclude_course_id),
+	)
+	return await cursor.fetchone() is not None
+
+
 # =====================================
 # 1. 我的課程清單
 # =====================================
@@ -344,6 +359,8 @@ async def create_course(request: Request, conn=Depends(getDB)):
 		error = "課程名稱不能空白。"
 	if not error and len(name) > 100:
 		error = "課程名稱最多 100 個字。"
+	if not error and await has_duplicate_name(conn, name, teacher_id):
+		error = f"已經有同名課程「{name}」，請換一個名稱。"
 	if error:
 		teachers = await list_teachers(conn) if user["role"] == "admin" else []
 		values = {"name": name, "teacher_id": teacher_id}
@@ -409,6 +426,9 @@ async def update_course(request: Request, course_id: int, conn=Depends(getDB)):
 		error = "課程名稱不能空白。"
 	if not error and len(name) > 100:
 		error = "課程名稱最多 100 個字。"
+	changed = name.lower() != course["name"].lower() or teacher_id != course["teacher_id"]
+	if not error and changed and await has_duplicate_name(conn, name, teacher_id, course_id):
+		error = f"已經有同名課程「{name}」，請換一個名稱。"
 	if error:
 		teachers = await list_teachers(conn) if user["role"] == "admin" else []
 		values = {"name": name, "teacher_id": teacher_id}
