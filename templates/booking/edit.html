@@ -2,6 +2,17 @@
 {% block title %}修改預約｜管院空間與排課系統{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=12">
+<style>
+  .bk-edit-key-note {
+    margin: 12px 0 0;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: #f3f8f5;
+    color: #3d594e;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+</style>
 {% endblock %}
 {% block content %}
 <div class="ag-page bk-edit-page">
@@ -41,7 +52,7 @@
       </div>
       <div class="bk-edit-section-title"><div><span class="ag-section-overline">OPTIONAL EQUIPMENT</span><h2>借用物品</h2></div><p>不需要的物品可以取消勾選</p></div>
       <div class="bk-edit-items">
-        {% for item in items %}
+        {% for item in items if item.name != '教室鑰匙' %}
         {% set selected_qty = item_quantities.get(item.id) %}
         <div class="bk-edit-item">
           <label for="edit_item_{{ item.id }}"><input id="edit_item_{{ item.id }}" name="item_ids" type="checkbox" value="{{ item.id }}" {% if selected_qty %}checked{% endif %}><span><strong>{{ item.name }}</strong><small>總數量 {{ item.total_quantity }}，實際可借數量將於儲存時確認</small></span></label>
@@ -51,6 +62,7 @@
         <p class="bk-edit-empty">目前沒有可借用的物品。</p>
         {% endfor %}
       </div>
+      <p class="bk-edit-key-note">每間教室都有配備一把鑰匙，如需多把鑰匙請洽系辦。</p>
       <div id="booking-edit-alert" class="bk-edit-alert" role="alert" hidden></div>
       <footer class="bk-edit-actions"><span>修改內容不會變成新的一筆預約。</span><div><a class="ag-btn ag-btn-light" href="/booking/history">取消修改</a><button type="submit" id="booking-edit-save" class="ag-btn ag-btn-dark">儲存修改 <span aria-hidden="true">↗</span></button></div></footer>
     </form>

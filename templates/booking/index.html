@@ -74,6 +74,16 @@
   .ag-page.ag-booking .bk-form-grid .ag-equipment-row { padding: 9px 16px; margin: 0 0 8px; }
   @media (max-width: 760px) { .ag-page.ag-booking .bk-form-grid { grid-template-columns: minmax(0, 1fr); } .ag-page.ag-booking .bk-form-grid .ag-equipment-block { grid-column: 1; grid-row: auto; } }
 
+  /* 教室鑰匙不列入額外借用物品，提醒以低對比樣式呈現。 */
+  .ag-page.ag-booking .bk-key-note {
+    margin: 12px 0 0;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: #f3f8f5;
+    color: #3d594e;
+    font-size: 13px;
+    line-height: 1.7;
+  }
   /* 本週借用狀況：以深綠色外框標示今天（只作用於預約頁面的週曆）。 */
   .ag-page.ag-booking .ag-week-grid > .ag-day.is-today {
     position: relative;
@@ -276,7 +286,7 @@
         <div class="ag-reserve-block ag-equipment-block">
           <span class="ag-overline">OPTIONAL EQUIPMENT</span>
           <h3>借用物品</h3>
-          {% for item in items %}
+          {% for item in items if item.name != '教室鑰匙' %}
           <div class="ag-equipment-row">
             <label for="item_{{ item.id }}" class="ag-equipment-select">
               <input type="checkbox" id="item_{{ item.id }}" name="item_ids" value="{{ item.id }}">
@@ -288,6 +298,7 @@
           </div>
           {% endfor %}
           {% if not items %}<p class="ag-muted">目前尚無可借用物品。</p>{% endif %}
+          <p class="bk-key-note">每間教室都有配備一把鑰匙，如需多把鑰匙請洽系辦。</p>
         </div>
       </div>
       <div id="booking-form-alert" class="booking-form-alert" role="alert" aria-live="assertive" hidden>
