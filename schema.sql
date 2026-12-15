@@ -103,14 +103,17 @@ ALTER TABLE bookings
 -- 若資料庫已有同代碼教室/同名物品，保留現有資料，不會覆寫其他組員的設定。
 BEGIN;
 
--- 模組二物品資料：從本機 Adminer 的 items 表取得。
+
+-- 模組二物品資料：從本機 Adminer 的 items 表取得
 -- 數量為課堂測試設定，不代表學校官方設備庫存。
+
 INSERT INTO items (name, total_quantity)
 VALUES
-    ('教室鑰匙', 5),
-    ('投影筆', 10),
-    ('筆電', 5)
-ON CONFLICT (name) DO NOTHING;
+    ('投影筆', 50),
+    ('筆電', 50)
+ON CONFLICT (name)
+DO UPDATE SET total_quantity = EXCLUDED.total_quantity;
+
 
 -- 教室空間測試資料：34 筆（只收管理學院教室），原放於 roomseed/ncnu_rooms_seed.sql。
 -- 來源：https://www.ibs.ncnu.edu.tw/index.php/resources/space-classroom
