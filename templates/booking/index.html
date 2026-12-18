@@ -74,6 +74,12 @@
   .ag-page.ag-booking .bk-form-grid .ag-equipment-row { padding: 9px 16px; margin: 0 0 8px; }
   @media (max-width: 760px) { .ag-page.ag-booking .bk-form-grid { grid-template-columns: minmax(0, 1fr); } .ag-page.ag-booking .bk-form-grid .ag-equipment-block { grid-column: 1; grid-row: auto; } }
 
+  /* 他人的待審核申請：用不同的文字和低飽和杏色表示，實際審核狀態不會更改。 */
+  .ag-page.ag-booking .ag-slot.ag-slot-other-pending {
+    background: #fde6da;
+    border-color: #f0c6b4;
+    color: #5d4037;
+  }
   /* 教室鑰匙不列入額外借用物品，提醒以低對比樣式呈現。 */
   .ag-page.ag-booking .bk-key-note {
     margin: 12px 0 0;
@@ -208,7 +214,7 @@
   <section class="ag-section ag-week" aria-labelledby="ag-week-heading">
     <div class="ag-section-title-row">
       <div><span class="ag-section-overline">02 / AVAILABILITY</span><h2 id="ag-week-heading">本週借用狀況</h2></div>
-      <p>橘色已預約、黃色待審核、紫色上課</p>
+      <p>橘色已預約、黃色待審核、杏色他人申請中、紫色上課</p>
     </div>
     <nav class="bk-week-nav" aria-label="切換週次">
       {% if prev_week %}
@@ -242,10 +248,11 @@
             {% for booking in bookings %}
               {% if booking.booking_date.isoformat() == day.date %}
                 {% set ns.found = true %}
-                {# 依資料庫實際審核狀態顯示：pending 為待審核、approved 為已預約。 #}
-                <div class="ag-slot ag-slot-{{ booking.status }}">
+                {# 後端 booking.visible_status 已依使用者身分計算；真實 status 不變。 #}
+                {% set other_pending = booking.status == 'pending' and booking.visible_status == 'approved' %}
+                <div class="ag-slot ag-slot-{{ booking.status }}{% if other_pending %} ag-slot-other-pending{% endif %}">
                   <strong>{{ booking.start_time.strftime('%H:%M') }}–{{ booking.end_time.strftime('%H:%M') }}</strong>
-                  <span>{% if booking.status == 'pending' %}待審核{% elif booking.status == 'approved' %}已預約{% endif %}</span>
+                  <span>{% if other_pending %}他人申請中{% elif booking.status == 'pending' %}待審核{% else %}已預約{% endif %}</span>
                 </div>
               {% endif %}
             {% endfor %}
