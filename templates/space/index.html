@@ -1,7 +1,5 @@
 {% extends "base.html" %}
-
 {% block title %}管院空間查詢{% endblock %}
-
 {% block head %}
 <link rel="stylesheet" href="/static/css/space.css">
 <style>
@@ -9,25 +7,28 @@
   .search-form input { flex:1; min-width:150px; padding:12px 20px; border:2px solid #183a37; border-radius:99px; font:inherit; }
   .search-form button { padding:12px 26px; border:0; border-radius:99px; background:#183a37; color:#fff; font:inherit; font-weight:700; cursor:pointer; }
   .room-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:20px; }
-  .room-card { background:#fff; border:1px solid #dbe8e1; border-radius:24px; padding:0 24px 20px; overflow:hidden; overflow-wrap:anywhere; }
+  .room-card { background:#fff; border:1px solid #dbe8e1; border-radius:24px; padding:0 24px 20px; overflow:hidden; overflow-wrap:anywhere; display:flex; flex-direction:column; }
   .room-card:hover { box-shadow:0 12px 28px #183a371f; }
   .room-card h3 { margin:0 -24px 16px; padding:30px 24px; font:700 21px 'Noto Serif TC',serif; background:#d6ebdf; }
-  /* 以 8 張卡片為一組：第 1、3 列相同，第 2、4 列相同（桌面版每列 4 張） */
-  .room-card:nth-child(8n+1) h3 { background:#d6ebdf; } /* 薄荷綠 */
-  .room-card:nth-child(8n+2) h3 { background:#f9ddd1; } /* 杏桃粉 */
-  .room-card:nth-child(8n+3) h3 { background:#e5ddf7; } /* 薰衣草紫 */
-  .room-card:nth-child(8n+4) h3 { background:#dcebf7; } /* 霧藍 */
-  .room-card:nth-child(8n+5) h3 { background:#f8eccd; } /* 奶油黃 */
-  .room-card:nth-child(8n+6) h3 { background:#f4dfeb; } /* 淡玫瑰 */
-  .room-card:nth-child(8n+7) h3 { background:#d6ebdf; } /* 薄荷綠 */
-  .room-card:nth-child(8n) h3   { background:#f9ddd1; } /* 杏桃粉 */
+  .room-card:nth-child(8n+1) h3 { background:#d6ebdf; }
+  .room-card:nth-child(8n+2) h3 { background:#f9ddd1; }
+  .room-card:nth-child(8n+3) h3 { background:#e5ddf7; }
+  .room-card:nth-child(8n+4) h3 { background:#dcebf7; }
+  .room-card:nth-child(8n+5) h3 { background:#f8eccd; }
+  .room-card:nth-child(8n+6) h3 { background:#f4dfeb; }
+  .room-card:nth-child(8n+7) h3 { background:#d6ebdf; }
+  .room-card:nth-child(8n) h3 { background:#f9ddd1; }
   .room-card p { margin:6px 0; }
-  /* 教室照片：有照片才顯示；沒有照片時保留原本的彩色標題 */
-  .room-photo { display:block; margin:0 -24px; height:170px; background:#eef3ef; overflow:hidden; }
-  .room-photo img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .25s ease; }
+  /* 有無上傳照片，都固定保留相同高度與大小。 */
+  .room-photo { display:flex; align-items:center; justify-content:center; position:relative; margin:0 -24px; height:170px; flex-shrink:0; background:#eef3ef; overflow:hidden; text-decoration:none; }
+  .room-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; opacity:0; transition:opacity .2s ease, transform .25s ease; }
+  .room-photo img.is-ready { opacity:1; }
   .room-card:hover .room-photo img { transform:scale(1.04); }
-  .room-photo[hidden] { display:none; }
-  .room-card { display:flex; flex-direction:column; }
+  .room-photo .room-photo-placeholder[hidden] { display:none !important; }
+  .room-photo-placeholder { display:flex; align-items:center; justify-content:center; flex-direction:column; gap:8px; width:100%; height:100%; text-align:center; color:#667e71; background:linear-gradient(135deg,#f2f6f2,#e7efeb); }
+  .room-photo-placeholder svg { width:33px; height:33px; stroke:#789889; }
+  .room-photo-placeholder strong { font-size:14px; font-weight:600; }
+  .room-photo-placeholder small { font-size:12px; color:#889d91; }
   .room-meta { display:flex; flex-wrap:wrap; gap:6px 14px; color:#4d5e54; font-size:14px; }
   .room-desc { color:#6b7a70; font-size:14px; }
   .equip-list { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
@@ -35,19 +36,14 @@
   .equip-list li.is-match { background:#183a37; color:#fff; }
   .room-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:auto; padding-top:14px; }
   .room-actions .ui-btn { flex:1 1 auto; }
-
-
-  /* 教室目前狀態 */
   .room-status { display:flex; flex-direction:column; gap:4px; margin-top:8px; font-size:13px; }
-  .status-badge { align-self:flex-start; display:inline-flex; align-items:center; gap:6px; padding:4px 10px;
-                  border-radius:999px; font-weight:700; }
+  .status-badge { align-self:flex-start; display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-weight:700; }
   .status-badge::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
   .status-free { background:#dff1e6; color:#25704a; }
   .status-busy { background:#fbe3dc; color:#9c463b; }
   .status-today { color:#6b7a70; }
 </style>
 {% endblock %}
-
 {% block content %}
 <div class="space-ui">
 <section class="page-hero page-hero--space">
@@ -57,21 +53,13 @@
     {% if user and user.role == "admin" %}<a href="/space/admin/rooms">進入教室管理</a>{% endif %}
   </div>
 </section>
-
 <form action="/space/" method="get" class="search-form">
-  <input
-    type="search"
-    name="q"
-    value="{{ q }}"
-    placeholder="輸入教室編號、名稱或說明"
-    aria-label="搜尋教室編號或名稱"
-  >
+  <input type="search" name="q" value="{{ q }}" placeholder="輸入教室編號、名稱或說明" aria-label="搜尋教室編號或名稱">
   {% if avail %}<input type="hidden" name="avail" value="{{ avail }}">{% endif %}
   {% if min_cap %}<input type="hidden" name="min_cap" value="{{ min_cap }}">{% endif %}
   {% if floor is not none %}<input type="hidden" name="floor" value="{{ floor }}">{% endif %}
   <button type="submit">搜尋</button>
 </form>
-
 {% macro filter_url(avail_value, cap_value, floor_value) -%}
 /space/?q={{ q | urlencode }}&avail={{ avail_value }}&min_cap={{ cap_value or '' }}&floor={{ floor_value if floor_value is not none else '' }}
 {%- endmacro %}
@@ -98,18 +86,20 @@
     {% endfor %}
   </div>
 </div>
-
 <p class="ui-muted">
   共找到 {{ rooms | length }} 間教室
   {%- if avail == "now" %}・{{ now.strftime('%H:%M') }} 沒有上課或借用{% elif avail == "today" %}・今天（{{ now.strftime('%m/%d') }}）沒有任何上課或借用{% endif %}
   {%- if filtered %}　<a href="/space/">清除篩選</a>{% endif %}
 </p>
-
 <div class="room-list">
   {% for room in rooms %}
-  <article class="room-card" data-floor="{{ room.floor if room.floor is not none else '' }}" data-code="{{ room.code }}" data-photo="{{ room.photo_url }}">
-    <a class="room-photo" href="/space/{{ room.id }}" hidden tabindex="-1" aria-hidden="true">
+  <article class="room-card" data-floor="{{ room.floor if room.floor is not none else '' }}" data-code="{{ room.code }}" data-photo="{{ room.photo_url or '' }}">
+    <a class="room-photo" href="/space/{{ room.id }}" aria-label="查看 {{ room.code }} 教室詳細資訊">
       <img alt="{{ room.code }} 教室照片" loading="lazy">
+      <span class="room-photo-placeholder">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m3 17 5-5 4 4 3-3 6 6"/></svg>
+        <strong>尚未上傳教室照片</strong><small>新增照片後會自動顯示在這裡</small>
+      </span>
     </a>
     <h3><a href="/space/{{ room.id }}">{{ room.code }}｜{{ room.name }}</a></h3>
     <div class="room-meta">
@@ -145,17 +135,18 @@
 </div>
 <script src="/static/js/room-photos.js"></script>
 <script>
-// 教室照片：管理員上傳的優先，其次沿用 room-photos.js（依教室編號對應），都沒有就不顯示圖片區塊
+// 優先使用管理員上傳的照片，舊有教室則沿用原本 room-photos.js 對應圖；找不到時顯示固定佔位區。
 (() => {
   const photos = window.ROOM_PHOTOS || {};
   document.querySelectorAll('.room-card').forEach(card => {
-    const info = card.dataset.photo ? { image: card.dataset.photo } : photos[card.dataset.code];
-    const box = card.querySelector('.room-photo');
-    if (!info) return;
-    const img = box.querySelector('img');
-    img.onerror = () => { box.hidden = true; };
-    img.src = info.image;
-    box.hidden = false;
+    const entry = photos[card.dataset.code];
+    const url = card.dataset.photo || (entry && (typeof entry === 'string' ? entry : entry.image));
+    const img = card.querySelector('.room-photo img');
+    const placeholder = card.querySelector('.room-photo-placeholder');
+    if (!url) return;
+    img.onload = () => { img.classList.add('is-ready'); placeholder.hidden = true; };
+    img.onerror = () => { img.classList.remove('is-ready'); placeholder.hidden = false; };
+    img.src = url;
   });
 })();
 </script>
