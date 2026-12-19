@@ -16,6 +16,26 @@ templates = Jinja2Templates(directory="templates")
 # 排課功能只開放老師與管理員
 ALLOWED_ROLES = ("teacher", "admin")
 
+# 排一次課就是每週固定時間：從當週開始，連續排 SEMESTER_WEEKS 週。
+# 資料庫仍是一週一筆（course_schedules 有日期），預約撞課與週日曆才能依日期檢查。
+SEMESTER_WEEKS = 16
+WEEKDAY_NAMES = ("週一", "週二", "週三", "週四", "週五", "週六", "週日")
+# 上課頻率：隔週分成兩種，兩門隔週的課才能輪流使用同一間教室
+FREQUENCIES = {
+	"weekly": "每週",
+	"biweekly0": "隔週（從本週開始）",
+	"biweekly1": "隔週（從下週開始）",
+}
+
+
+def slot_label(weekday: int, frequency: str) -> str:
+	"""「每週三」或「隔週三」。"""
+	return ("每" if frequency == "weekly" else "隔") + WEEKDAY_NAMES[weekday]
+
+
+templates.env.filters["weekday_name"] = lambda n: WEEKDAY_NAMES[n]
+templates.env.globals["slot_label"] = slot_label
+
 
 # =====================================
 # 共用工具
@@ -62,7 +82,33 @@ def render(request: Request, name: str, context: dict, status_code: int = 200):
 
 
 def set_flash(request: Request, message: str, kind: str = "success", details: list | None = None):
-	request.session["schedule_flash"] = {"message": message, "kind": kind, "details": details or []}
+	details = list(details or [])
+	if len(details) > 8:   # 提示存在 cookie 裡，太長會存不下
+		details = details[:8] + [f"……另有 {len(details) - 8} 筆"]
+	request.session["schedule_flash"] = {"message": message, "kind": kind, "details": details}
+
+
+def this_monday() -> date:
+	today = date.today()
+	return today - timedelta(days=today.weekday())
+
+
+def semester_dates(weekday: int, frequency: str) -> list[date]:
+	"""從當週開始的 SEMESTER_WEEKS 週內，所有要上課的日期（weekday：0=週一）。"""
+	first = this_monday() + timedelta(days=weekday)
+	weeks = {
+		"weekly": range(SEMESTER_WEEKS),
+		"biweekly0": range(0, SEMESTER_WEEKS, 2),
+		"biweekly1": range(1, SEMESTER_WEEKS, 2),
+	}[frequency]
+	return [first + timedelta(weeks=n) for n in weeks]
+
+
+def detect_frequency(first: date, last: date, count: int) -> str:
+	"""由日期間隔判斷是每週還是隔週；隔週再看本週有沒有輪到。"""
+	if count < 2 or (last - first).days != (count - 1) * 14:
+		return "weekly"
+	return f"biweekly{(first - this_monday()).days // 7 % 2}"
 
 
 async def get_course_checked(conn, course_id: int, user: dict):
@@ -106,46 +152,115 @@ async def list_teachers(conn):
 	return await cursor.fetchall()
 
 
-async def find_conflicts(conn, teacher_id, room_id, schedule_date, start_time, end_time, exclude_slot_id=None):
-	"""找出同一天、時間重疊，且「同教室」或「同老師」的其他時段。"""
+async def list_weekly_slots(conn, course_id=None):
+	"""把每週一筆的資料合併成「每週三 10:00–12:00 管457」這樣的固定時段。
+	id 是其中一筆的編號，修改、刪除時用它找回整組；frequency 是每週或隔週。"""
 	cursor = await conn.execute(
 		"""
-		SELECT s.id, s.schedule_date, s.start_time, s.end_time,
-		       c.name AS course_name, u.username AS teacher_name,
-		       r.code AS room_code,
+		SELECT MIN(s.id) AS id, s.course_id, c.name AS course_name,
+		       c.teacher_id, u.username AS teacher_name,
+		       EXTRACT(ISODOW FROM s.schedule_date)::int - 1 AS weekday,
+		       s.start_time, s.end_time,
+		       s.room_id, r.code AS room_code, r.name AS room_name,
+		       COUNT(*) AS times,
+		       MIN(s.schedule_date) AS first_date, MAX(s.schedule_date) AS last_date
+		FROM course_schedules s
+		JOIN courses c ON c.id = s.course_id
+		JOIN rooms r ON r.id = s.room_id
+		LEFT JOIN users u ON u.id = c.teacher_id
+		WHERE (%(course)s::int IS NULL OR s.course_id = %(course)s::int)
+		GROUP BY s.course_id, c.name, c.teacher_id, u.username, weekday,
+		         s.start_time, s.end_time, s.room_id, r.code, r.name
+		ORDER BY weekday, s.start_time, r.code
+		""",
+		{"course": course_id},
+	)
+	slots = await cursor.fetchall()
+	for s in slots:
+		s["frequency"] = detect_frequency(s["first_date"], s["last_date"], s["times"])
+	return slots
+
+
+async def get_weekly_rows(conn, slot):
+	"""找出和這筆同一組的所有週次（同課程、同星期、同時間、同教室）。"""
+	return await find_same_rows(conn, slot["course_id"], slot["schedule_date"].weekday(),
+		slot["start_time"], slot["end_time"], slot["room_id"])
+
+
+async def find_same_rows(conn, course_id, weekday, start_time, end_time, room_id):
+	cursor = await conn.execute(
+		"""
+		SELECT id, schedule_date FROM course_schedules
+		WHERE course_id = %s AND EXTRACT(ISODOW FROM schedule_date)::int - 1 = %s
+		  AND start_time = %s AND end_time = %s AND room_id = %s
+		ORDER BY schedule_date
+		""",
+		(course_id, weekday, start_time, end_time, room_id),
+	)
+	return await cursor.fetchall()
+
+
+async def list_other_slots(conn, course, group_ids=()):
+	"""排課格子要顯示成灰色的時段：當週之後，其他已經排好的課（不含正在修改的這組）。"""
+	return [
+		{
+			"weekday": s["weekday"],
+			"start": s["start_time"].strftime("%H:%M"),
+			"end": s["end_time"].strftime("%H:%M"),
+			"course": s["course_name"],
+			"teacher": s["teacher_name"] or "未指派",
+			"room": s["room_code"],
+			"room_id": s["room_id"],
+			"biweekly": s["frequency"] != "weekly",
+			"frequency": FREQUENCIES[s["frequency"]],
+			"same_teacher": s["teacher_id"] is not None and s["teacher_id"] == course["teacher_id"],
+		}
+		for s in await list_weekly_slots(conn)
+		if s["last_date"] >= this_monday() and s["id"] not in group_ids
+	]
+
+
+async def find_conflicts(conn, teacher_id, room_id, dates, start_time, end_time, exclude_ids=()):
+	"""找出這些日期中，時間重疊且「同教室」或「同老師」的其他時段；每週重複的只列一次。"""
+	cursor = await conn.execute(
+		"""
+		SELECT c.name AS course_name, u.username AS teacher_name, r.code AS room_code,
+		       EXTRACT(ISODOW FROM s.schedule_date)::int - 1 AS weekday,
+		       s.start_time, s.end_time, COUNT(*) AS times,
 		       (s.room_id = %(room_id)s) AS same_room,
 		       (c.teacher_id IS NOT NULL AND c.teacher_id = %(teacher_id)s) AS same_teacher
 		FROM course_schedules s
 		JOIN courses c ON c.id = s.course_id
 		JOIN rooms r ON r.id = s.room_id
 		LEFT JOIN users u ON u.id = c.teacher_id
-		WHERE s.schedule_date = %(date)s
+		WHERE s.schedule_date = ANY(%(dates)s::date[])
 		  AND s.start_time < %(end)s
 		  AND %(start)s < s.end_time
 		  AND (s.room_id = %(room_id)s
 		       OR (c.teacher_id IS NOT NULL AND c.teacher_id = %(teacher_id)s))
-		  AND s.id <> COALESCE(%(exclude)s, -1)
-		ORDER BY s.start_time
+		  AND s.id <> ALL(%(exclude)s::int[])
+		GROUP BY c.id, c.name, c.teacher_id, u.username, s.room_id, r.code, weekday, s.start_time, s.end_time
+		ORDER BY weekday, s.start_time
 		""",
 		{
 			"room_id": room_id,
 			"teacher_id": teacher_id,
-			"date": schedule_date,
+			"dates": list(dates),
 			"start": start_time,
 			"end": end_time,
-			"exclude": exclude_slot_id,
+			"exclude": list(exclude_ids),
 		},
 	)
-	rows = await cursor.fetchall()
 	messages = []
-	for row in rows:
+	for row in await cursor.fetchall():
 		reasons = []
 		if row["same_room"]:
 			reasons.append(f"同教室 {row['room_code']}")
 		if row["same_teacher"]:
 			reasons.append(f"同老師 {row['teacher_name']}")
 		messages.append(
-			f"{row['course_name']}（{row['start_time']:%H:%M}–{row['end_time']:%H:%M}，{'、'.join(reasons)}）"
+			f"{row['course_name']}（{WEEKDAY_NAMES[row['weekday']]} "
+			f"{row['start_time']:%H:%M}–{row['end_time']:%H:%M}，{'、'.join(reasons)}，共 {row['times']} 次）"
 		)
 	return messages
 
@@ -188,59 +303,107 @@ async def list_room_courses(conn, room_id, start: date, end: date):
 	return await cursor.fetchall()
 
 
-async def find_booking_conflicts(conn, room_id, schedule_date, start_time, end_time):
-	"""排課時段撞到哪些「已核准」的預約。待審核的不算，因為撞課後管理員也無法核准。"""
+async def find_booking_conflicts(conn, room_id, dates, start_time, end_time):
+	"""這些日期的上課時段撞到哪些「已核准」的預約。待審核的不算，因為撞課後管理員也無法核准。"""
 	cursor = await conn.execute(
 		"""
-		SELECT b.start_time, b.end_time, r.code AS room_code
+		SELECT b.booking_date, b.start_time, b.end_time, r.code AS room_code
 		FROM bookings b
 		JOIN rooms r ON r.id = b.room_id
-		WHERE b.room_id = %s AND b.booking_date = %s AND b.status = 'approved'
+		WHERE b.room_id = %s AND b.booking_date = ANY(%s::date[]) AND b.status = 'approved'
 		  AND b.start_time < %s AND %s < b.end_time
-		ORDER BY b.start_time
+		ORDER BY b.booking_date, b.start_time
 		""",
-		(room_id, schedule_date, end_time, start_time),
+		(room_id, list(dates), end_time, start_time),
 	)
 	return [
-		f"已核准的教室預約（{row['start_time']:%H:%M}–{row['end_time']:%H:%M}，同教室 {row['room_code']}）"
+		f"已核准的教室預約（{row['booking_date']:%m/%d} {row['start_time']:%H:%M}–{row['end_time']:%H:%M}，同教室 {row['room_code']}）"
 		for row in await cursor.fetchall()
 	]
 
 
-def slot_rule_error(new_date, start, end, old_date=None):
-	"""排課規則：08:00–21:00、以半小時為單位、不能排到過去（沒改日期的舊時段除外）。"""
+def slot_rule_error(start, end):
+	"""排課規則：08:00–21:00、以半小時為單位。"""
 	if start >= end:
 		return "結束時間必須晚於開始時間，而且課程不能跨日。"
 	if start < time(8) or end > time(21):
 		return "只能排 08:00 到 21:00 之間的時間。"
 	if start.minute % 30 or end.minute % 30:
 		return "時間請以半小時為單位，例如 09:00 或 09:30。"
-	if new_date < date.today() and new_date != old_date:
-		return "不能排到過去的日期。"
 	return ""
 
 
-def parse_slot_form(form, old_date=None):
-	"""把表單轉成正確型別；有錯就回傳錯誤訊息。old_date 是修改前的日期。"""
+def parse_slot_form(form):
+	"""把表單轉成正確型別；有錯就回傳錯誤訊息。"""
 	values = {
-		"schedule_date": str(form.get("schedule_date", "")).strip(),
+		"weekday": str(form.get("weekday", "")).strip(),
+		"frequency": str(form.get("frequency", "weekly")).strip(),
 		"start_time": str(form.get("start_time", "")).strip(),
 		"end_time": str(form.get("end_time", "")).strip(),
 		"room_id": str(form.get("room_id", "")).strip(),
 	}
 	try:
 		parsed = {
-			"schedule_date": date.fromisoformat(values["schedule_date"]),
+			"weekday": int(values["weekday"]),
+			"frequency": values["frequency"],
 			"start_time": datetime.strptime(values["start_time"][:5], "%H:%M").time(),
 			"end_time": datetime.strptime(values["end_time"][:5], "%H:%M").time(),
 			"room_id": int(values["room_id"]),
 		}
 	except ValueError:
-		return values, None, "請完整填寫日期、開始時間、結束時間與教室。"
-	error = slot_rule_error(parsed["schedule_date"], parsed["start_time"], parsed["end_time"], old_date)
+		return values, None, "請完整填寫星期、開始時間、結束時間與教室。"
+	if not 0 <= parsed["weekday"] <= 6:
+		return values, None, "星期選擇錯誤。"
+	if parsed["frequency"] not in FREQUENCIES:
+		return values, None, "上課頻率選擇錯誤。"
+	error = slot_rule_error(parsed["start_time"], parsed["end_time"])
 	if error:
 		return values, None, error
 	return values, parsed, ""
+
+
+async def check_slot_data(conn, course_id, data, group_ids=()):
+	"""檢查教室存在，而且這門課還沒有一模一樣的時段。"""
+	if data["room_id"] not in {r["id"] for r in await list_rooms(conn)}:
+		return "請選擇有效的教室。"
+	same = await find_same_rows(conn, course_id, data["weekday"],
+		data["start_time"], data["end_time"], data["room_id"])
+	if any(row["id"] not in group_ids for row in same):
+		return "這門課已經有相同的時段。"
+	return ""
+
+
+async def insert_slots(conn, course_id, room_id, dates, start_time, end_time):
+	await conn.execute(
+		"""
+		INSERT INTO course_schedules (course_id, room_id, schedule_date, start_time, end_time)
+		SELECT %s, %s, day, %s, %s FROM UNNEST(%s::date[]) AS day ORDER BY day
+		""",
+		(course_id, room_id, start_time, end_time, dates),
+	)
+
+
+def rows_frequency(rows) -> str:
+	return detect_frequency(rows[0]["schedule_date"], rows[-1]["schedule_date"], len(rows))
+
+
+async def move_weekly_rows(conn, course, rows, weekday, start_time, end_time, room_id):
+	"""整組時段一起改：每一次都留在原本那週，只換星期、時間、教室。回傳衝突訊息。"""
+	ids = [row["id"] for row in rows]
+	shift = weekday - rows[0]["schedule_date"].weekday()
+	dates = [row["schedule_date"] + timedelta(days=shift) for row in rows]
+	conflicts = await find_conflicts(conn, course["teacher_id"], room_id, dates, start_time, end_time, ids)
+	conflicts += await find_booking_conflicts(conn, room_id, dates, start_time, end_time)
+	await conn.execute(
+		"""
+		UPDATE course_schedules
+		SET room_id = %s, schedule_date = schedule_date + %s::int, start_time = %s, end_time = %s
+		WHERE id = ANY(%s)
+		""",
+		(room_id, shift, start_time, end_time, ids),
+	)
+	await conn.commit()
+	return conflicts
 
 
 async def parse_teacher_id(conn, form, user):
@@ -295,30 +458,28 @@ async def index(request: Request, conn=Depends(getDB)):
 	where = "" if user["role"] == "admin" else "WHERE c.teacher_id = %(uid)s"
 	cursor = await conn.execute(
 		f"""
-		SELECT c.id, c.name, u.username AS teacher_name,
-		       COUNT(s.id) AS slot_count,
-		       MIN(s.schedule_date) FILTER (WHERE s.schedule_date >= CURRENT_DATE) AS next_date
+		SELECT c.id, c.name, u.username AS teacher_name
 		FROM courses c
 		LEFT JOIN users u ON u.id = c.teacher_id
-		LEFT JOIN course_schedules s ON s.course_id = c.id
 		{where}
-		GROUP BY c.id, u.username
 		ORDER BY c.id DESC
 		""",
 		{"uid": user["id"]},
 	)
 	courses = await cursor.fetchall()
 	course_ids = {c["id"] for c in courses}
+	weekly_slots = {}
+	for s in await list_weekly_slots(conn):
+		weekly_slots.setdefault(s["course_id"], []).append(s)
 
 	# 上方統計：本週（週一～週日）時段數、時間衝突數（老師只算跟自己課程有關的）
-	today = date.today()
-	monday = today - timedelta(days=today.weekday())
+	monday = this_monday()
 	cursor = await conn.execute(
 		"SELECT course_id FROM course_schedules WHERE schedule_date >= %s AND schedule_date < %s",
 		(monday, monday + timedelta(days=7)),
 	)
 	week_slots = sum(1 for row in await cursor.fetchall() if row["course_id"] in course_ids)
-	pairs = [p for p in await list_conflict_pairs(conn)
+	pairs = [p for p in group_conflict_pairs(await list_conflict_pairs(conn))
 	         if p["a_course_id"] in course_ids or p["b_course_id"] in course_ids]
 	booking_pairs = [p for p in await list_booking_conflicts(conn) if p["course_id"] in course_ids]
 	conflict_course_ids = {cid for p in pairs for cid in (p["a_course_id"], p["b_course_id"])}
@@ -326,6 +487,7 @@ async def index(request: Request, conn=Depends(getDB)):
 
 	return render(request, "index.html", {
 		"courses": courses,
+		"weekly_slots": weekly_slots,
 		"week_slots": week_slots,
 		"conflict_count": len(pairs) + len(booking_pairs),
 		"conflict_course_ids": conflict_course_ids,
@@ -383,17 +545,7 @@ async def course_detail(request: Request, course_id: int, conn=Depends(getDB)):
 	if denied:
 		return denied
 	course = await get_course_checked(conn, course_id, user)
-	cursor = await conn.execute(
-		"""
-		SELECT s.id, s.schedule_date, s.start_time, s.end_time, r.code AS room_code, r.name AS room_name
-		FROM course_schedules s
-		JOIN rooms r ON r.id = s.room_id
-		WHERE s.course_id = %s
-		ORDER BY s.schedule_date, s.start_time
-		""",
-		(course_id,),
-	)
-	slots = await cursor.fetchall()
+	slots = await list_weekly_slots(conn, course_id)
 	return render(request, "course_detail.html", {"course": course, "slots": slots})
 
 
@@ -464,14 +616,29 @@ async def delete_course(request: Request, course_id: int, conn=Depends(getDB)):
 # 3. 新增 / 修改 / 刪除上課時段
 # =====================================
 
+async def slot_form_page(request, conn, course, slot, values, error="", group_ids=()):
+	return render(request, "slot_form.html", {
+		"course": course, "slot": slot, "rooms": await list_rooms(conn),
+		"values": values, "error": error, "times": len(group_ids), "semester_weeks": SEMESTER_WEEKS,
+		"frequencies": FREQUENCIES,
+		"others": await list_other_slots(conn, course, group_ids),
+	}, 400 if error else 200)
+
+
+def flash_saved(request, message, conflicts):
+	if conflicts:
+		set_flash(request, message + "，但有以下時間衝突：", "warning", conflicts)
+	else:
+		set_flash(request, message + "。")
+
+
 @router.get("/courses/{course_id}/slots/new")
 async def new_slot_page(request: Request, course_id: int, conn=Depends(getDB)):
 	user, denied = check_access(request)
 	if denied:
 		return denied
 	course = await get_course_checked(conn, course_id, user)
-	return render(request, "slot_form.html",
-		{"course": course, "slot": None, "rooms": await list_rooms(conn), "values": {}, "error": ""})
+	return await slot_form_page(request, conn, course, None, {})
 
 
 @router.post("/courses/{course_id}/slots/new")
@@ -484,29 +651,19 @@ async def create_slot(request: Request, course_id: int, conn=Depends(getDB)):
 	check_csrf(request, str(form.get("csrf_token", "")))
 
 	values, data, error = parse_slot_form(form)
-	if not error and data["room_id"] not in {r["id"] for r in await list_rooms(conn)}:
-		error = "請選擇有效的教室。"
+	error = error or await check_slot_data(conn, course_id, data)
 	if error:
-		return render(request, "slot_form.html",
-			{"course": course, "slot": None, "rooms": await list_rooms(conn), "values": values, "error": error}, 400)
+		return await slot_form_page(request, conn, course, None, values, error)
 
 	# 志願排課：撞課仍可存檔，但提醒使用者；最後由管理員在衝突清單處理
+	dates = semester_dates(data["weekday"], data["frequency"])
 	conflicts = await find_conflicts(conn, course["teacher_id"], data["room_id"],
-		data["schedule_date"], data["start_time"], data["end_time"])
+		dates, data["start_time"], data["end_time"])
 	conflicts += await find_booking_conflicts(conn, data["room_id"],
-		data["schedule_date"], data["start_time"], data["end_time"])
-	await conn.execute(
-		"""
-		INSERT INTO course_schedules (course_id, room_id, schedule_date, start_time, end_time)
-		VALUES (%s, %s, %s, %s, %s)
-		""",
-		(course_id, data["room_id"], data["schedule_date"], data["start_time"], data["end_time"]),
-	)
+		dates, data["start_time"], data["end_time"])
+	await insert_slots(conn, course_id, data["room_id"], dates, data["start_time"], data["end_time"])
 	await conn.commit()
-	if conflicts:
-		set_flash(request, "時段已新增，但有以下時間衝突：", "warning", conflicts)
-	else:
-		set_flash(request, "時段已新增。")
+	flash_saved(request, f"已排入{slot_label(data['weekday'], data['frequency'])}，共 {len(dates)} 次", conflicts)
 	return RedirectResponse(f"/schedule/courses/{course_id}", status_code=303)
 
 
@@ -516,14 +673,15 @@ async def edit_slot_page(request: Request, slot_id: int, conn=Depends(getDB)):
 	if denied:
 		return denied
 	slot, course = await get_slot_checked(conn, slot_id, user)
+	rows = await get_weekly_rows(conn, slot)
 	values = {
-		"schedule_date": slot["schedule_date"].isoformat(),
+		"weekday": str(slot["schedule_date"].weekday()),
+		"frequency": rows_frequency(rows),
 		"start_time": slot["start_time"].strftime("%H:%M"),
 		"end_time": slot["end_time"].strftime("%H:%M"),
 		"room_id": str(slot["room_id"]),
 	}
-	return render(request, "slot_form.html",
-		{"course": course, "slot": slot, "rooms": await list_rooms(conn), "values": values, "error": ""})
+	return await slot_form_page(request, conn, course, slot, values, group_ids=[r["id"] for r in rows])
 
 
 @router.post("/slots/{slot_id}/edit")
@@ -535,30 +693,29 @@ async def update_slot(request: Request, slot_id: int, conn=Depends(getDB)):
 	form = await request.form()
 	check_csrf(request, str(form.get("csrf_token", "")))
 
-	values, data, error = parse_slot_form(form, old_date=slot["schedule_date"])
-	if not error and data["room_id"] not in {r["id"] for r in await list_rooms(conn)}:
-		error = "請選擇有效的教室。"
+	rows = await get_weekly_rows(conn, slot)
+	ids = [r["id"] for r in rows]
+	values, data, error = parse_slot_form(form)
+	error = error or await check_slot_data(conn, course["id"], data, ids)
 	if error:
-		return render(request, "slot_form.html",
-			{"course": course, "slot": slot, "rooms": await list_rooms(conn), "values": values, "error": error}, 400)
+		return await slot_form_page(request, conn, course, slot, values, error, ids)
 
-	conflicts = await find_conflicts(conn, course["teacher_id"], data["room_id"],
-		data["schedule_date"], data["start_time"], data["end_time"], exclude_slot_id=slot_id)
-	conflicts += await find_booking_conflicts(conn, data["room_id"],
-		data["schedule_date"], data["start_time"], data["end_time"])
-	await conn.execute(
-		"""
-		UPDATE course_schedules
-		SET room_id = %s, schedule_date = %s, start_time = %s, end_time = %s
-		WHERE id = %s
-		""",
-		(data["room_id"], data["schedule_date"], data["start_time"], data["end_time"], slot_id),
-	)
-	await conn.commit()
-	if conflicts:
-		set_flash(request, "時段已更新，但有以下時間衝突：", "warning", conflicts)
+	if data["frequency"] == rows_frequency(rows):
+		times = len(rows)
+		conflicts = await move_weekly_rows(conn, course, rows, data["weekday"],
+			data["start_time"], data["end_time"], data["room_id"])
 	else:
-		set_flash(request, "時段已更新。")
+		# 每週與隔週互換：上課日期不同，整組從本週開始重新排
+		dates = semester_dates(data["weekday"], data["frequency"])
+		times = len(dates)
+		conflicts = await find_conflicts(conn, course["teacher_id"], data["room_id"],
+			dates, data["start_time"], data["end_time"], ids)
+		conflicts += await find_booking_conflicts(conn, data["room_id"],
+			dates, data["start_time"], data["end_time"])
+		await conn.execute("DELETE FROM course_schedules WHERE id = ANY(%s)", (ids,))
+		await insert_slots(conn, course["id"], data["room_id"], dates, data["start_time"], data["end_time"])
+		await conn.commit()
+	flash_saved(request, f"時段已更新為{slot_label(data['weekday'], data['frequency'])}，共 {times} 次", conflicts)
 	return RedirectResponse(f"/schedule/courses/{course['id']}", status_code=303)
 
 
@@ -571,9 +728,10 @@ async def delete_slot(request: Request, slot_id: int, conn=Depends(getDB)):
 	form = await request.form()
 	check_csrf(request, str(form.get("csrf_token", "")))
 
-	await conn.execute("DELETE FROM course_schedules WHERE id = %s", (slot_id,))
+	rows = await get_weekly_rows(conn, slot)
+	await conn.execute("DELETE FROM course_schedules WHERE id = ANY(%s)", ([r["id"] for r in rows],))
 	await conn.commit()
-	set_flash(request, "時段已刪除。")
+	set_flash(request, f"時段已刪除，共 {len(rows)} 次。")
 	return RedirectResponse(f"/schedule/courses/{course['id']}", status_code=303)
 
 
@@ -616,6 +774,24 @@ async def list_conflict_pairs(conn, start: date | None = None, end: date | None 
 	return await cursor.fetchall()
 
 
+def group_conflict_pairs(pairs):
+	"""每週重複的同一組衝突合併成一列，加上星期與週數；日期用當週之後的第一次，給日曆連結用。"""
+	monday = this_monday()
+	groups = {}
+	for p in pairs:
+		weekday = p["schedule_date"].weekday()
+		# 兩門課的先後可能因編號而互換，排序後才會算成同一組
+		sides = sorted([
+			(p["a_course_id"], p["a_start"], p["a_end"], p["a_room"]),
+			(p["b_course_id"], p["b_start"], p["b_end"], p["b_room"]),
+		])
+		group = groups.setdefault((weekday, *sides), {**p, "weekday": weekday, "weeks": 0})
+		group["weeks"] += 1
+		if group["schedule_date"] < monday <= p["schedule_date"]:
+			group["schedule_date"] = p["schedule_date"]
+	return sorted(groups.values(), key=lambda g: (g["weekday"], g["a_start"]))
+
+
 async def list_booking_conflicts(conn, start: date | None = None, end: date | None = None):
 	"""列出撞到「已核准預約」的上課時段。日期範圍的用法和 list_conflict_pairs 一樣。"""
 	cursor = await conn.execute(
@@ -650,7 +826,7 @@ async def conflicts_page(request: Request, conn=Depends(getDB)):
 	user, denied = check_access(request, admin_only=True)
 	if denied:
 		return denied
-	pairs = await list_conflict_pairs(conn)
+	pairs = group_conflict_pairs(await list_conflict_pairs(conn))
 	return render(request, "conflicts.html", {
 		"pairs": pairs,
 		"booking_pairs": await list_booking_conflicts(conn),
@@ -686,7 +862,7 @@ async def calendar_page(request: Request, conn=Depends(getDB)):
 		"rooms": await list_rooms(conn),
 		"teachers": await list_teachers(conn),
 		"initial_date": initial_date,
-		"pairs": await list_conflict_pairs(conn),
+		"pairs": group_conflict_pairs(await list_conflict_pairs(conn)),
 		"booking_pairs": await list_booking_conflicts(conn),
 	})
 
@@ -748,7 +924,7 @@ async def calendar_events(
 
 @router.patch("/api/slots/{slot_id}")
 async def move_slot(request: Request, slot_id: int, conn=Depends(getDB)):
-	"""在日曆上拖拉或拉長課程後，更新日期與時間。"""
+	"""在日曆上拖拉或拉長課程後，同一組的每一週一起更新星期與時間。"""
 	user = api_admin(request)
 	check_csrf(request, request.headers.get("X-CSRF-Token", ""))
 	try:
@@ -759,15 +935,11 @@ async def move_slot(request: Request, slot_id: int, conn=Depends(getDB)):
 	except (ValueError, KeyError, TypeError):
 		raise HTTPException(status_code=400, detail="日期或時間格式錯誤")
 	slot, course = await get_slot_checked(conn, slot_id, user)
-	error = slot_rule_error(new_date, new_start, new_end, slot["schedule_date"])
+	rows = await get_weekly_rows(conn, slot)
+	data = {"weekday": new_date.weekday(), "start_time": new_start, "end_time": new_end, "room_id": slot["room_id"]}
+	error = slot_rule_error(new_start, new_end) \
+		or await check_slot_data(conn, course["id"], data, [r["id"] for r in rows])
 	if error:
 		raise HTTPException(status_code=400, detail=error)
-	conflicts = await find_conflicts(conn, course["teacher_id"], slot["room_id"],
-		new_date, new_start, new_end, exclude_slot_id=slot_id)
-	conflicts += await find_booking_conflicts(conn, slot["room_id"], new_date, new_start, new_end)
-	await conn.execute(
-		"UPDATE course_schedules SET schedule_date = %s, start_time = %s, end_time = %s WHERE id = %s",
-		(new_date, new_start, new_end, slot_id),
-	)
-	await conn.commit()
+	conflicts = await move_weekly_rows(conn, course, rows, new_date.weekday(), new_start, new_end, slot["room_id"])
 	return JSONResponse({"ok": True, "conflicts": conflicts})

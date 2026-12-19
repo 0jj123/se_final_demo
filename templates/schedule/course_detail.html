@@ -25,19 +25,20 @@
 <div class="ui-table-wrap">
 <table class="ui-table">
 	<thead>
-		<tr><th>日期</th><th>時間</th><th>教室</th><th>操作</th></tr>
+		<tr><th>星期</th><th>時間</th><th>教室</th><th>上課次數</th><th>操作</th></tr>
 	</thead>
 	<tbody>
 	{% for s in slots %}
 		<tr>
-			<td>{{ s.schedule_date }}</td>
+			<td>{{ slot_label(s.weekday, s.frequency) }}</td>
 			<td>{{ s.start_time.strftime("%H:%M") }}–{{ s.end_time.strftime("%H:%M") }}</td>
 			<td>{{ s.room_code }} {{ s.room_name }}</td>
+			<td>{{ s.times }} 次</td>
 			<td>
 				<div class="ui-actions">
 					<a class="ui-btn ui-btn-sm" href="/schedule/slots/{{ s.id }}/edit">修改</a>
 					<form method="post" action="/schedule/slots/{{ s.id }}/delete"
-					      onsubmit="return confirm('確定刪除這個時段？');">
+					      onsubmit="return confirm('確定刪除這個時段？共 {{ s.times }} 次上課會一起刪除。');">
 						<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 						<button type="submit" class="ui-btn ui-btn-sm ui-btn-danger">刪除</button>
 					</form>

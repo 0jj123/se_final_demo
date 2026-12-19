@@ -18,12 +18,12 @@
 <div class="ui-table-wrap">
 <table class="ui-table">
 	<thead>
-		<tr><th>日期</th><th>課程 A</th><th>課程 B</th><th>衝突原因</th><th>操作</th></tr>
+		<tr><th>星期</th><th>課程 A</th><th>課程 B</th><th>衝突原因</th><th>操作</th></tr>
 	</thead>
 	<tbody>
 	{% for p in pairs %}
 		<tr>
-			<td>{{ p.schedule_date }}</td>
+			<td>{{ p.weekday | weekday_name }}<br><span class="ui-muted">共 {{ p.weeks }} 次</span></td>
 			<td>
 				<a href="/schedule/courses/{{ p.a_course_id }}"><strong>{{ p.a_course }}</strong></a><br>
 				<span class="ui-muted">{{ p.a_start.strftime("%H:%M") }}–{{ p.a_end.strftime("%H:%M") }}｜{{ p.a_room }}｜{{ p.a_teacher or "未指派" }}</span>

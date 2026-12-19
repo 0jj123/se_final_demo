@@ -231,7 +231,7 @@
         <span style="background:#b8472f"></span>有衝突
       </span>
     </div>
-    <p class="ui-muted">拖拉課程可以改日期與時間（以半小時為單位），拉長或縮短下緣可以改結束時間；點課程可以進入課程頁。</p>
+    <p class="ui-muted">拖拉課程可以改星期與時間（以半小時為單位），拉長或縮短下緣可以改結束時間，整學期會一起移動；點課程可以進入課程頁。</p>
   </div>
   <aside class="cal-side" aria-label="時間衝突摘要">
     <div class="cal-conflict-heading">
@@ -241,7 +241,7 @@
     {% if pairs or booking_pairs %}
     <div class="cal-conflict-items">
       {% for p in pairs[:5] %}
-      <p><strong>{{ p.schedule_date }} {{ p.a_start.strftime("%H:%M") }}</strong><br>{{ p.a_course }}（{{ p.a_room }}）<br>{{ p.b_course }}（{{ p.b_room }}）<br>
+      <p><strong>{{ p.weekday | weekday_name }} {{ p.a_start.strftime("%H:%M") }}</strong>（共 {{ p.weeks }} 次）<br>{{ p.a_course }}（{{ p.a_room }}）<br>{{ p.b_course }}（{{ p.b_room }}）<br>
       <a href="/schedule/calendar?date={{ p.schedule_date }}">在日曆查看</a></p>
       {% endfor %}
       {% for p in booking_pairs[:5] %}
@@ -274,7 +274,7 @@
       <div class="cal-move-row"><span class="cal-move-label">原本時段</span><strong class="cal-move-value" id="cal-move-before"></strong></div>
       <div class="cal-move-row"><span class="cal-move-label">調整後</span><strong class="cal-move-value cal-move-new" id="cal-move-after"></strong></div>
     </div>
-    <p class="cal-move-tip">確認後系統會重新檢查課程與教室的時間衝突。</p>
+    <p class="cal-move-tip">確認後整學期的這個時段都會一起調整，並重新檢查時間衝突。</p>
     <form method="dialog" class="cal-move-actions">
       <button type="submit" class="cal-move-cancel" value="cancel" id="cal-move-cancel">返回檢查</button>
       <button type="submit" class="cal-move-submit" value="confirm" id="cal-move-submit">確認調整</button>
@@ -323,7 +323,7 @@
 	const moveCancel = document.getElementById("cal-move-cancel");
 	const moveClose = document.getElementById("cal-move-close");
 	const formatPeriod = (ev) => ev && ev.start && ev.end
-		? `${toDate(ev.start)} ${toTime(ev.start)}–${toTime(ev.end)}`
+		? `${"週日 週一 週二 週三 週四 週五 週六".split(" ")[ev.start.getDay()]} ${toTime(ev.start)}–${toTime(ev.end)}`
 		: "未取得原本時間";
 
 	moveClose.addEventListener("click", () => moveDialog.close("cancel"));
