@@ -1,311 +1,59 @@
 {% extends "base.html" %}
 {% import "schedule/_common.html" as ui %}
 {% block title %}{% if slot %}修改時段{% else %}新增時段{% endif %}{% endblock %}
-{% block content %}
-<style id="schedule-hourly-visual-style">
-/* 只調整新增／修改時段頁面，不影響其他模組 */
-.sch-hourly-scroll { overflow: auto; max-height: 520px; margin-top: 10px; padding: 2px 4px 8px 0; }
-.sch-hourly-scroll #picker { min-width: 590px; align-items: center; }
-.sch-hourly-scroll #picker > strong { position: sticky; top: 0; z-index: 2; background: #fff; padding: 9px 2px; font-size: 0.92rem; }
-.sch-hourly-scroll #picker > span { color: #31534a; font-size: 0.86rem; white-space: nowrap; }
-.sch-hourly-scroll #picker > button { transition: background .15s ease, outline-color .15s ease; }
-.sch-hourly-scroll #picker > button:focus-visible { outline: 2px solid #183a37; outline-offset: 1px; }
-</style>
-<style id="schedule-range-v2-style">
-/* 排課時段：自然展開，整頁捲動、表格本身不捲動 */
-.sch-hourly-scroll {
-  max-height: none !important;
-  height: auto !important;
-  overflow: visible !important;
-  margin: 12px 0 24px !important;
-  padding: 0 !important;
-}
-.sch-hourly-scroll #picker {
-  box-sizing: border-box;
-  display: grid !important;
-  grid-template-columns: 112px repeat(5, minmax(0, 1fr)) !important;
-  gap: 4px 7px !important;
-  min-width: 0 !important;
-  width: 100% !important;
-  padding: 17px !important;
-  background: #f8faf8;
-  border: 1px solid #e1e9e4;
-  border-radius: 20px;
-  align-items: center !important;
-}
-.sch-hourly-scroll #picker > strong {
-  position: static !important;
-  top: auto !important;
-  z-index: auto !important;
-  box-sizing: border-box;
-  background: transparent !important;
-  padding: 10px 0 !important;
-  color: #183e36;
-  text-align: center;
-  font-weight: 700;
-  border-bottom: 1px solid #dbe7e0;
-  white-space: nowrap;
-}
-.sch-hourly-scroll #picker > span {
-  box-sizing: border-box;
-  color: #5a6f65 !important;
-  font-size: .81rem !important;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.sch-hourly-scroll #picker > button {
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: 28px;
-  margin: 0;
-  padding: 2px 5px !important;
-  border: 1px solid #dcebe3 !important;
-  border-radius: 11px !important;
-  background: #edf5f0 !important;
-  color: #1c4237 !important;
-  font-weight: 600 !important;
-  font-size: .84rem !important;
-  cursor: pointer;
-  transition: background-color .15s, color .15s, box-shadow .15s;
-}
-.sch-hourly-scroll #picker > button:not(:disabled):hover {
-  background: #d4e7d9 !important;
-  border-color: #a8cbbb !important;
-}
-.sch-hourly-scroll #picker > button.sch-range-middle {
-  color: #124034 !important;
-  background: #a6d4b8 !important;
-  border-color: #8bbda0 !important;
-}
-.sch-hourly-scroll #picker > button.sch-range-start,
-.sch-hourly-scroll #picker > button.sch-range-end {
-  color: #fff !important;
-  background: #1c5143 !important;
-  border-color: #1c5143 !important;
-  box-shadow: 0 2px 6px rgba(25, 70, 51, .16);
-}
-.sch-hourly-scroll #picker > button:focus-visible {
-  outline: 3px solid #e2ae69 !important;
-  outline-offset: 2px;
-}
-.sch-hourly-scroll #picker > button:disabled { cursor: not-allowed; opacity: .55; }
-.sch-range-note {
-  margin: 13px 0 8px;
-  padding: 10px 13px;
-  color: #285748;
-  background: #f0f6f1;
-  border: 1px solid #dceae0;
-  border-radius: 12px;
-  font-size: .87rem;
-  line-height: 1.5;
-}
-@media (max-width: 720px) {
-  .sch-hourly-scroll #picker {
-    grid-template-columns: 88px repeat(5, minmax(0, 1fr)) !important;
-    gap: 4px !important;
-    padding: 9px !important;
-  }
-  .sch-hourly-scroll #picker > strong { font-size: .73rem !important; white-space: normal; }
-  .sch-hourly-scroll #picker > span { font-size: .65rem !important; letter-spacing: -.4px; }
-  .sch-hourly-scroll #picker > button { min-height: 28px; font-size: .75rem !important; }
-}
-</style>
-<script id="schedule-range-v2-script">
-(function () {
-  'use strict';
-  const START_SLOT = 16;   // 以半小時計算：16 = 08:00
-  const DAYS = 5;
-  const ROWS = 26;         // 08:00～21:00 共 26 格
-  let choice = null; // {date, day, firstSlot, lastSlot, complete}
-  let internalChange = false;
-  let note = null;
-  let pendingFrame = false;
-  const picker = () => document.getElementById('picker');
-  const dateInput = () => document.querySelector('input[name="date"], input[name="schedule_date"], input[name="course_date"], input[type="date"]');
-  const startInput = () => document.querySelector('input[name="start_time"], input[id="start_time"], input[type="time"]');
-  const endInput = () => document.querySelector('input[name="end_time"], input[id="end_time"]') || document.querySelectorAll('input[type="time"]')[1];
-  function time(n) { return String(Math.floor(n / 2)).padStart(2, '0') + (n % 2 ? ':30' : ':00'); }
-  function formatDay(d) {
-    const p = n => String(n).padStart(2, '0');
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
-  }
-  function parseLocalDate(value) {
-    const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(value || '');
-    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date();
-  }
-  function dateForColumn(index) {
-    const base = parseLocalDate(dateInput()?.value);
-    const monday = new Date(base.getFullYear(), base.getMonth(), base.getDate());
-    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-    // Read the actual visible column heading, so date stays correct even if the
-    // page renders a different week than the current form date.
-    const headers = Array.from(picker()?.children || []).filter(el => el.tagName === 'STRONG');
-    const heading = headers[index]?.textContent || '';
-    const found = /(\d{1,2})\s*[\/-]\s*(\d{1,2})/.exec(heading);
-    if (found) {
-      const month = +found[1], day = +found[2];
-      const candidates = [-1, 0, 1].map(delta => new Date(base.getFullYear() + delta, month - 1, day));
-      const valid = candidates.filter(d => d.getMonth() === month - 1 && d.getDate() === day);
-      valid.sort((a, b) => Math.abs(a - base) - Math.abs(b - base));
-      if (valid.length) return formatDay(valid[0]);
-    }
-    monday.setDate(monday.getDate() + index);
-    return formatDay(monday);
-  }
-  function cells() {
-    return Array.from(picker()?.children || []).filter(el => el.tagName === 'BUTTON');
-  }
-  function setNote(text) { if (note) note.textContent = text; }
-  function repaint() {
-    pendingFrame = false;
-    const buttons = cells();
-    if (buttons.length !== DAYS * ROWS) return;
-    buttons.forEach((b, index) => {
-      const slot = START_SLOT + Math.floor(index / DAYS);
-      const column = index % DAYS;
-      const selected = choice && column === choice.day && slot >= choice.firstSlot && slot <= choice.lastSlot;
-      b.classList.remove('sch-range-start', 'sch-range-middle', 'sch-range-end');
-      b.setAttribute('aria-pressed', selected ? 'true' : 'false');
-      if (!selected) {
-        if (b.dataset.schOriginalLabel !== undefined) {
-          b.textContent = b.dataset.schOriginalLabel;
-          delete b.dataset.schOriginalLabel;
-        }
-        return;
-      }
-      if (b.dataset.schOriginalLabel === undefined) b.dataset.schOriginalLabel = b.textContent;
-      if (slot === choice.firstSlot) {
-        b.classList.add('sch-range-start'); b.textContent = '開始';
-      } else if (slot === choice.lastSlot && choice.complete) {
-        b.classList.add('sch-range-end'); b.textContent = '結束';
-      } else {
-        b.classList.add('sch-range-middle'); b.textContent = '已選';
-      }
-    });
-  }
-  function schedulePaint() {
-    if (pendingFrame) return;
-    pendingFrame = true;
-    requestAnimationFrame(repaint);
-  }
-  function updateInput(el, value) {
-    if (!el) return;
-    el.value = value;
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-  function writeSelection() {
-    if (!choice) return;
-    internalChange = true;
-    try {
-      updateInput(dateInput(), choice.date);
-      updateInput(startInput(), time(choice.firstSlot));
-      updateInput(endInput(), time(choice.lastSlot + 1));
-    } finally { internalChange = false; }
-    schedulePaint();
-  }
-  // Capture the event before older 'select one single-slot cell' handlers.
-  document.addEventListener('click', event => {
-    const p = picker();
-    const button = event.target.closest?.('#picker > button');
-    if (!p || !button || button.disabled) return;
-    const buttons = cells();
-    if (buttons.length !== DAYS * ROWS) return; // unknown new layout: do not override
-    const index = buttons.indexOf(button);
-    if (index < 0) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    const day = index % DAYS;
-    const slot = START_SLOT + Math.floor(index / DAYS);
-    const date = dateForColumn(day);
-    if (choice && !choice.complete && choice.date === date && choice.day === day) {
-      choice.firstSlot = Math.min(choice.firstSlot, slot);
-      choice.lastSlot = Math.max(choice.lastSlot, slot);
-      choice.complete = true;
-      setNote('已選擇 ' + date + '，' + time(choice.firstSlot) + '～' + time(choice.lastSlot + 1) + '。整段已標示；再次點擊可重新選取。');
-    } else {
-      const switchedDay = choice && !choice.complete && choice.date !== date;
-      choice = { date, day, firstSlot: slot, lastSlot: slot, complete: false };
-      setNote((switchedDay ? '已切換日期，不能跨天接續。' : '') + '開始：' + date + ' ' + time(slot) + '。請再點同一天的結束時段。');
-    }
-    writeSelection();
-  }, true);
-  function resetOnEdit(event) {
-    if (internalChange || !choice) return;
-    choice = null;
-    setNote(event.target.type === 'date'
-      ? '日期已更改，請重新選取這一天的開始與結束時段。'
-      : '時間已手動修改，請確認開始與結束時間屬於同一天。');
-    schedulePaint();
-  }
-  function init() {
-    const p = picker();
-    if (!p || !p.closest('.sch-hourly-scroll')) return;
-    const wrapper = p.closest('.sch-hourly-scroll');
-    note = document.createElement('p');
-    note.className = 'sch-range-note';
-    note.setAttribute('role', 'status');
-    note.textContent = '請先點開始時段、再點同一天的結束時段。選中的整段會變色；改點其他日期會重新選取。';
-    wrapper.parentNode.insertBefore(note, wrapper);
-    const d = dateInput(), s = startInput(), e = endInput();
-    if (d) d.addEventListener('change', resetOnEdit);
-    if (s) s.addEventListener('change', resetOnEdit);
-    if (e) e.addEventListener('change', resetOnEdit);
-    new MutationObserver(schedulePaint).observe(p, { childList: true });
-    schedulePaint();
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
-  else init();
-})();
-</script>
-
-<style id="schedule-slot-layout-centered-20261213">
-/* 僅套用於「新增／修改時段」頁：將標題與整張表單一起置中。 */
-.sch-slot-layout {
-  box-sizing: border-box;
-  width: min(100%, 1100px);
-  margin-inline: auto;
-  padding-inline: clamp(0px, 1.2vw, 12px);
-}
-.sch-slot-layout > .ui-page-head {
-  width: 100%;
-  box-sizing: border-box;
-  margin-bottom: 24px;
-}
+{% block head %}
+<style>
+/* 只影響新增／修改時段頁 */
+.sch-slot-layout { box-sizing: border-box; width: min(100%, 1100px); margin-inline: auto; }
+.sch-slot-layout > .ui-page-head { margin-bottom: 24px; }
 .sch-slot-layout > .ui-page-head h1 {
-  font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif !important;
-  font-size: 3rem !important;
-  font-weight: 700 !important;
-  line-height: 1.22 !important;
-  letter-spacing: .015em;
-  color: #183a37;
+  font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  font-size: clamp(2rem, 7vw, 3rem); font-weight: 700; line-height: 1.22; color: #183a37;
 }
 .sch-slot-layout > .ui-card {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: none !important;
-  margin-left: auto;
-  margin-right: auto;
-  padding: clamp(20px, 2.8vw, 36px);
+  box-sizing: border-box; width: 100%; max-width: none; padding: clamp(18px, 2.8vw, 36px);
+  background: #fff; border-top: 1px solid #d9e6dd; border-radius: 18px;
+  box-shadow: 0 5px 20px rgba(20, 50, 40, .035);
 }
-.sch-slot-layout .ui-form {
-  width: 100%;
-  min-width: 0;
+.sch-slot-layout > .ui-card::before, .sch-slot-layout > .ui-card::after { display: none; }
+.sch-note {
+  margin: 0 0 10px; padding: 10px 13px; color: #285748; background: #f0f6f1;
+  border: 1px solid #dceae0; border-radius: 12px; font-size: .87rem; line-height: 1.5;
 }
-.sch-slot-layout .ui-form > label,
-.sch-slot-layout .ui-form > div { min-width: 0; }
+.sch-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 10px; color: #5a6f65; font-size: .85rem; }
+.sch-legend i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; border-radius: 4px; vertical-align: -2px; }
+#picker {
+  box-sizing: border-box; display: grid; grid-template-columns: 96px repeat(5, minmax(0, 1fr)); gap: 4px 7px;
+  align-items: stretch; width: 100%; padding: 17px; background: #fff; border: 1px solid #dee8e0; border-radius: 20px; text-align: center;
+}
+#picker > strong { padding: 10px 0; color: #183e36; border-bottom: 1px solid #dbe7e0; }
+#picker > span { align-self: center; color: #5a6f65; font-size: .81rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#picker > button {
+  min-width: 0; min-height: 30px; margin: 0; padding: 2px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border: 1px solid #e1eae3; border-radius: 11px; background: #f2f7f3; color: #234438;
+  font: 600 .82rem/1.4 inherit; font-family: inherit; cursor: pointer;
+}
+#picker > button:hover { border-color: #8bbda0; }
+#picker > button:focus-visible { outline: 3px solid #e2ae69; outline-offset: 2px; }
+#picker > button.is-busy { background: #e3e5e4; border-color: #d3d6d4; color: #59615d; }
+#picker > button.is-middle { background: #b9dbc6; border-color: #9ac3a7; color: #16432f; }
+#picker > button.is-edge { background: #214f3c; border-color: #214f3c; color: #fff; }
 @media (max-width: 720px) {
-  .sch-slot-layout { padding-inline: 0; }
-  .sch-slot-layout > .ui-page-head h1 { font-size: clamp(2rem, 7vw, 2.6rem) !important; }
-  .sch-slot-layout > .ui-card { padding: 18px 14px; }
+  #picker { grid-template-columns: 44px repeat(5, minmax(0, 1fr)); gap: 4px; padding: 9px; }
+  #picker > span { font-size: .7rem; }
+  #picker > span b { display: none; }
+  #picker > button { padding: 2px; font-size: .7rem; }
 }
+#picker > span b { font-weight: inherit; }
 </style>
-
+{% endblock %}
+{% block content %}
 <div class="sch-slot-layout">
   <div class="ui-page-head">
     <div>
       <p class="ui-breadcrumb"><a href="/schedule/">排課</a> ／ <a href="/schedule/courses/{{ course.id }}">{{ course.name }}</a></p>
       <h1>{% if slot %}修改時段{% else %}新增時段{% endif %}</h1>
+      <p class="ui-muted" style="margin: 6px 0 0">{% if slot %}這個時段共 {{ times }} 次上課，會一起修改。改成每週或隔週時，會從本週開始重新排 {{ semester_weeks }} 週。{% else %}固定時間上課，從本週開始排 {{ semester_weeks }} 週。{% endif %}</p>
     </div>
   </div>
   <div class="ui-card">
@@ -314,14 +62,41 @@
           action="{% if slot %}/schedule/slots/{{ slot.id }}/edit{% else %}/schedule/courses/{{ course.id }}/slots/new{% endif %}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-      <label>日期
-        <input type="date" name="schedule_date" required {% if not slot %}min="{{ today }}"{% endif %} value="{{ values.schedule_date or '' }}">
+      <label>希望的教室（選了之後，灰色只顯示這間教室和這位老師的課）
+        <select name="room_id" required>
+          <option value="">請選擇教室</option>
+          {% for r in rooms %}
+          <option value="{{ r.id }}" {% if values.room_id == r.id|string %}selected{% endif %}>{{ r.code }} {{ r.name }}</option>
+          {% endfor %}
+        </select>
       </label>
       <div>
-        <p>點選時段會自動帶入下面的時間（也可以手動輸入，以半小時為單位）</p>
-        <div class="sch-hourly-scroll" aria-label="每半小時時段選擇">
-          <div id="picker" style="display:grid;grid-template-columns:104px repeat(5,minmax(76px,1fr));gap:6px;text-align:center"></div>
-        </div>
+        <p class="sch-note" id="picker-note" role="status">先點開始的格子，再點同一天結束的格子。</p>
+        <p class="sch-legend">
+          <span><i style="background:#214f3c"></i>目前選的時段</span>
+          <span><i style="background:#d3d6d4"></i>已經排好的課（仍可選，有衝突會提醒）</span>
+        </p>
+        <div id="picker" aria-label="每半小時時段選擇"></div>
+      </div>
+      <div class="ui-grid-2">
+      <label>星期
+        <select name="weekday" required>
+          <option value="">請選擇星期</option>
+          {% for n in range(7) %}
+          {# 一般只排週一到週五；管理員拖到週末的課，修改時才會出現週六、週日 #}
+          {% if n < 5 or values.weekday == n|string %}
+          <option value="{{ n }}" {% if values.weekday == n|string %}selected{% endif %}>{{ n | weekday_name }}</option>
+          {% endif %}
+          {% endfor %}
+        </select>
+      </label>
+      <label>上課頻率
+        <select name="frequency" required>
+          {% for value, text in frequencies.items() %}
+          <option value="{{ value }}" {% if values.frequency == value %}selected{% endif %}>{{ text }}</option>
+          {% endfor %}
+        </select>
+      </label>
       </div>
       <div class="ui-grid-2">
         <label>開始時間
@@ -331,14 +106,6 @@
           <input type="time" name="end_time" required min="08:30" max="21:00" step="1800" value="{{ values.end_time or '' }}">
         </label>
       </div>
-      <label>希望的教室
-        <select name="room_id" required>
-          <option value="">請選擇教室</option>
-          {% for r in rooms %}
-          <option value="{{ r.id }}" {% if values.room_id == r.id|string %}selected{% endif %}>{{ r.code }} {{ r.name }}</option>
-          {% endfor %}
-        </select>
-      </label>
       <div class="ui-actions">
         <button type="submit" class="ui-btn ui-btn-primary">儲存</button>
         <a class="ui-btn" href="/schedule/courses/{{ course.id }}">取消</a>
@@ -346,80 +113,75 @@
     </form>
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
 <script>
 (() => {
-  const el = n => document.querySelector(`[name="${n}"]`), box = document.getElementById('picker');
-  const date = el('schedule_date'), start = el('start_time'), end = el('end_time');
-  // 08:00～21:00，每半小時一格
+  const others = {{ others | tojson }};   // 已經排好的課
+  const DAYS = ["週一", "週二", "週三", "週四", "週五"];
+  const field = name => document.querySelector(`.sch-slot-layout [name="${name}"]`);
+  const weekday = field("weekday"), start = field("start_time"), end = field("end_time"), room = field("room_id");
+  const picker = document.getElementById("picker"), note = document.getElementById("picker-note");
+  // 以半小時計算：16 = 08:00，42 = 21:00
   const clock = n => `${String(Math.floor(n / 2)).padStart(2, "0")}:${n % 2 ? "30" : "00"}`;
-  const times = Array.from({ length: 26 }, (_, index) => [clock(index + 16), clock(index + 17)]);
-  const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-  const today = iso(new Date());
-  const cell = (tag, text) => { const c = document.createElement(tag); c.textContent = text; box.append(c); return c; };
-  const draw = () => {
-    const mon = date.value ? new Date(date.value + 'T00:00') : new Date();
-    // 還沒選日期又遇到週六、週日：這週的課已經上完，直接顯示下一週
-    if (!date.value && [0, 6].includes(mon.getDay())) mon.setDate(mon.getDate() + 2);
-    mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7);
-    const days = [0,1,2,3,4].map(n => { const d = new Date(mon); d.setDate(d.getDate() + n); return d; });
-    box.replaceChildren();
-    cell('span', '');
-    days.forEach((d, n) => cell('strong', `週${'一二三四五'[n]} ${d.getMonth()+1}/${d.getDate()}`));
-    times.forEach(([a, b]) => {
-      cell('span', `${a}–${b}`);
-      days.forEach(d => {
-        const on = date.value === iso(d) && start.value.startsWith(a) && end.value.startsWith(b);
-        const c = cell('button', on ? '已選' : '選');
-        c.type = 'button';
-        c.style.cssText = `border:0;border-radius:12px;padding:12px 4px;cursor:pointer;background:${on ? '#d6ccf5' : '#eaf5ef'}`;
-        if (iso(d) < today && !on) { c.disabled = true; c.textContent = '已過'; }   // 過去的日期不能選
-        c.onclick = () => { date.value = iso(d); start.value = a; end.value = b; draw(); };
-      });
-    });
+  const FIRST = 16, LAST = 42;
+  const cells = [];
+  let anchor = null;   // 已點開始、還沒點結束的格子
+
+  const add = (tag, text) => {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    picker.append(el);
+    return el;
   };
-  [date, start, end].forEach(x => x.addEventListener('change', draw));
+  add("span", "");
+  DAYS.forEach(name => add("strong", name));
+  for (let n = FIRST; n < LAST; n++) {
+    const label = add("span", clock(n));
+    const until = document.createElement("b");
+    until.textContent = `–${clock(n + 1)}`;
+    label.append(until);
+    DAYS.forEach((_, day) => {
+      const button = add("button", "");
+      button.type = "button";
+      button.addEventListener("click", () => choose(day, n));
+      cells.push({ button, day, n });
+    });
+  }
+
+  function choose(day, n) {
+    const finishing = anchor && anchor.day === day;
+    const from = finishing ? Math.min(anchor.n, n) : n;
+    const to = finishing ? Math.max(anchor.n, n) : n;
+    anchor = finishing ? null : { day, n };
+    weekday.value = String(day);
+    start.value = clock(from);
+    end.value = clock(to + 1);
+    note.textContent = finishing
+      ? `已選擇${DAYS[day]} ${clock(from)}–${clock(to + 1)}。再點一次可以重新選取。`
+      : `開始：${DAYS[day]} ${clock(n)}。請再點同一天結束的格子；只上半小時可以直接儲存。`;
+    draw();
+  }
+
+  function draw() {
+    const shown = others.filter(o => !room.value || String(o.room_id) === room.value || o.same_teacher);
+    cells.forEach(({ button, day, n }) => {
+      const from = clock(n), to = clock(n + 1);
+      const busy = shown.filter(o => o.weekday === day && o.start < to && from < o.end);
+      const selected = weekday.value === String(day) && start.value && end.value && start.value < to && from < end.value;
+      const isStart = selected && start.value >= from, isEnd = selected && end.value <= to;
+      const info = busy.map(o => `${o.course}（${o.teacher}，${o.room}，${o.frequency} ${o.start}–${o.end}）`).join("\n");
+      button.className = isStart || isEnd ? "is-edge" : selected ? "is-middle" : busy.length ? "is-busy" : "";
+      button.textContent = isStart ? "開始" : isEnd ? "結束" : selected ? "已選"
+        : busy.length > 1 ? `${busy.length} 門課` : busy.length ? `${busy[0].biweekly ? "隔週 " : ""}${busy[0].course} ${busy[0].room}` : "選";
+      button.title = info;
+      button.setAttribute("aria-pressed", selected ? "true" : "false");
+      button.setAttribute("aria-label", `${DAYS[day]} ${from}–${to}${info ? "，已有課：" + info : ""}`);
+    });
+  }
+  [weekday, start, end].forEach(el => el.addEventListener("change", () => { anchor = null; draw(); }));
+  room.addEventListener("change", draw);
   draw();
 })();
 </script>
-<style id="schedule-polish-20261213">
-/* 排課頁：去掉原本帶紫色的厚裝飾條，保留乾淨的墨綠風格 */
-.ui-card {
-  border-top: 1px solid #d9e6dd !important;
-  background: #fff !important;
-  background-image: none !important;
-  border-radius: 18px !important;
-  box-shadow: 0 5px 20px rgba(20, 50, 40, .035) !important;
-}
-.ui-card::before, .ui-card::after {
-  display: none !important;
-  content: none !important;
-}
-/* 新增時段：整張表格直接展開、沒有內部捲軸 */
-.sch-hourly-scroll {
-  max-height: none !important;
-  height: auto !important;
-  overflow: visible !important;
-}
-.sch-hourly-scroll #picker {
-  background: #fff !important;
-  border-color: #dee8e0 !important;
-  box-shadow: none !important;
-}
-.sch-hourly-scroll #picker > button:not(.sch-range-start):not(.sch-range-end):not(.sch-range-middle) {
-  background: #f2f7f3 !important;
-  color: #234438 !important;
-  border-color: #e1eae3 !important;
-}
-.sch-hourly-scroll #picker > button.sch-range-middle {
-  background: #b9dbc6 !important;
-  color: #16432f !important;
-  border-color: #9ac3a7 !important;
-}
-.sch-hourly-scroll #picker > button.sch-range-start,
-.sch-hourly-scroll #picker > button.sch-range-end {
-  background: #214f3c !important;
-  color: #fff !important;
-  border-color: #214f3c !important;
-}
-</style>
 {% endblock %}

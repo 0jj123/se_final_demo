@@ -200,8 +200,7 @@
 		<tr>
 			<th>課程名稱</th>
 			{% if user.role == "admin" %}<th>授課老師</th>{% endif %}
-			<th>時段數</th>
-			<th>下次上課</th>
+			<th>上課時間</th>
 			<th>狀態</th>
 			<th>操作</th>
 		</tr>
@@ -211,11 +210,13 @@
 		<tr>
 			<td><a href="/schedule/courses/{{ c.id }}"><strong>{{ c.name }}</strong></a></td>
 			{% if user.role == "admin" %}<td>{% if c.teacher_name %}{{ c.teacher_name }}{% else %}<span class="ui-muted">未指派</span>{% endif %}</td>{% endif %}
-			<td>{{ c.slot_count }}</td>
-			<td>{{ c.next_date or "—" }}</td>
+			<td>
+				{% for s in weekly_slots.get(c.id, []) %}<div>{{ slot_label(s.weekday, s.frequency) }} {{ s.start_time.strftime("%H:%M") }}–{{ s.end_time.strftime("%H:%M") }}　{{ s.room_code }}</div>
+				{% else %}—{% endfor %}
+			</td>
 			<td>
 				{% if c.id in conflict_course_ids %}<span class="ui-tag ui-tag-danger">衝突</span>
-				{% elif c.slot_count == 0 %}<span class="ui-tag ui-tag-muted">未排時段</span>
+				{% elif c.id not in weekly_slots %}<span class="ui-tag ui-tag-muted">未排時段</span>
 				{% else %}<span class="ui-tag ui-tag-ok">正常</span>{% endif %}
 			</td>
 			<td><a class="schedule-manage-btn" href="/schedule/courses/{{ c.id }}">管理時段</a></td>
