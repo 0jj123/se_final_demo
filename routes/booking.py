@@ -64,6 +64,10 @@ def require_name(value) -> str:
     return name
 
 
+# 每間教室都配有一把鑰匙，鑰匙跟著教室走，不是另外借用的物品
+NOT_BORROWABLE_ITEMS = ("教室鑰匙",)
+
+
 # 損壞或遺失、還沒處理完（已賠償或已修好）的物品，暫時不能借
 UNUSABLE_ITEMS_SQL = """
     SELECT bi.item_id, SUM(bi.damaged_quantity + bi.lost_quantity) AS unusable
@@ -247,8 +251,9 @@ async def booking_item_availability(
                   AND b.status IN ('pending', 'approved') AND b.checked_out_at IS NULL
                 GROUP BY bi.item_id
             ) AS res ON res.item_id = i.id
+            WHERE i.name <> ALL(%s)
             ORDER BY i.id
-        """, (booking_date, end_time, start_time))
+        """, (booking_date, end_time, start_time, list(NOT_BORROWABLE_ITEMS)))
         rows = await cur.fetchall()
     return {"items": [{"id": row["id"], "available": int(row["available"])} for row in rows]}
 
@@ -306,6 +311,8 @@ async def create_booking(request: Request, conn=Depends(getDB)):
                 selected_items = await cur.fetchall()
                 if len(selected_items) != len(quantities):
                     raise HTTPException(status_code=400, detail="選擇的物品不存在")
+                if any(item["name"] in NOT_BORROWABLE_ITEMS for item in selected_items):
+                    raise HTTPException(status_code=400, detail="教室鑰匙不需另外借用，每間教室都有配備鑰匙")
                 unusable = await unusable_item_counts(cur)
                 for item in selected_items:
                     await cur.execute("""
@@ -393,8 +400,9 @@ async def admin_bookings(request: Request, tab: str = "", conn=Depends(getDB)):
             ) o ON o.item_id = i.id
             LEFT JOIN (""" + UNUSABLE_ITEMS_SQL + """) un ON un.item_id = i.id
             LEFT JOIN (""" + OVERDUE_ITEMS_SQL + """) od ON od.item_id = i.id
+            WHERE i.name <> ALL(%s)
             ORDER BY i.id
-        """)
+        """, (list(NOT_BORROWABLE_ITEMS),))
         inventory = await cur.fetchall()
     for item in inventory:
         item["available"] = max(item["total_quantity"] - item["out_now"] - item["unusable"], 0)
@@ -858,6 +866,8 @@ async def update_own_booking(booking_id: int, request: Request, conn=Depends(get
                 chosen_items = await cur.fetchall()
                 if len(chosen_items) != len(quantities):
                     raise HTTPException(status_code=400, detail="選擇的物品不存在")
+                if any(item["name"] in NOT_BORROWABLE_ITEMS for item in chosen_items):
+                    raise HTTPException(status_code=400, detail="教室鑰匙不需另外借用，每間教室都有配備鑰匙")
                 unusable = await unusable_item_counts(cur)
                 for item in chosen_items:
                     await cur.execute("""
