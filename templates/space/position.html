@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}設定教室位置｜{{ room.code }}{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/css/space.css"><link rel="stylesheet" href="/static/css/space-map.css?v=2">{% endblock %}
+<link rel="stylesheet" href="/static/css/space.css"><link rel="stylesheet" href="/static/css/space-map.css?v=5">{% endblock %}
 {% block content %}
 <div class="space-ui">
 <h2>設定位置：{{ room.code }}｜{{ room.name }}</h2>
@@ -14,9 +14,11 @@
   <button class="ui-btn ui-btn-sm" type="button" data-map-zoom="2">放大 200%</button>
 </div>
 <div class="map-scroll position-editor">
-  <div class="map-canvas" id="mapCanvas">
+  <div class="map-crop" id="mapCrop" style="aspect-ratio: {{ map.crop.ratio }};">
+  <div class="map-canvas" id="mapCanvas" style="width: {{ map.crop.width }}%; left: {{ map.crop.left }}%; top: {{ map.crop.top }}%;">
     <img src="{{ map.image }}" alt="點擊管理學院{{ map.label }}平面圖，選擇教室位置">
     <span id="positionBox" class="map-area selected position-box" hidden data-label="{{ room.code }}"></span>
+  </div>
   </div>
 </div>
 <form id="positionForm" data-room-id="{{ room.id }}" data-floor="{{ room.floor }}"
@@ -42,4 +44,4 @@
 {% endif %}
 </div>
 {% endblock %}
-{% block scripts %}{% if map %}<script src="/static/js/space-map.js?v=2"></script>{% endif %}{% endblock %}
+{% block scripts %}{% if map %}<script src="/static/js/space-map.js?v=4"></script>{% endif %}{% endblock %}

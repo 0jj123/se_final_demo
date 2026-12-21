@@ -2,7 +2,71 @@
 
 {% block title %}教室管理{% endblock %}
 
-{% block head %}<link rel="stylesheet" href="/static/css/space.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/space.css">
+<style>
+  /* 待處理統計 */
+  .todo-bar { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin:6px 0 22px; }
+  .todo-card { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:16px 18px; border-radius:20px; border:1.5px solid #e6dcc4; background:#fbf6ea; color:#5d4c22; text-decoration:none; transition:box-shadow .15s, transform .15s; }
+  .todo-card:hover { box-shadow:0 8px 20px #183a371a; transform:translateY(-1px); }
+  .todo-card strong { font-size:28px; line-height:1; font-family:'Noto Serif TC',serif; }
+  .todo-card span { display:grid; gap:2px; font-weight:700; }
+  .todo-card small { font-weight:500; color:#8a7a52; }
+  .todo-card strong, .status-card strong { white-space:nowrap; }
+  .todo-card strong small, .status-card strong small { margin-left:4px; font:600 14px system-ui, sans-serif; opacity:.75; }
+  .todo-card.is-done { border-color:#cfe6d7; background:#eef7f1; color:#25704a; }
+  .todo-card.is-done small { color:#4f8a69; }
+  .todo-card.is-active { border-color:#183a37; background:#183a37; color:#fff; }
+  .todo-card.is-active small { color:#d6ebdf; }
+
+  .bar-title { display:flex; align-items:baseline; gap:10px; margin:4px 0 10px; font-size:15px; color:#183a37; }
+  .bar-title small { color:#6b7a70; font-weight:500; }
+  .status-bar { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-bottom:22px; }
+  .status-card { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:18px 20px; border-radius:20px; border:1.5px solid transparent; text-decoration:none; transition:box-shadow .15s, transform .15s; }
+  .status-card:hover { box-shadow:0 8px 20px #183a371a; transform:translateY(-1px); }
+  .status-card strong { font-size:34px; line-height:1; font-family:'Noto Serif TC',serif; }
+  .status-card span { display:grid; gap:2px; font-weight:700; font-size:16px; }
+  .status-card small { font-weight:500; font-size:12.5px; opacity:.8; }
+  .status-card.is-free { background:#dff1e6; color:#25704a; }
+  .status-card.is-busy { background:#fbe3dc; color:#9c463b; }
+  .status-card.is-pending { background:#f8eccd; color:#6d5410; }
+  .status-card.is-active { border-color:currentColor; box-shadow:0 0 0 2px currentColor inset; }
+  .todo-bar .todo-card { padding:12px 16px; }
+  .todo-bar .todo-card strong { font-size:22px; }
+
+  /* 教室卡片 */
+  .admin-room-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:20px; }
+  .admin-room { display:flex; flex-direction:column; background:#fff; border:1px solid #dbe8e1; border-radius:22px; overflow:hidden; }
+  .admin-room:hover { box-shadow:0 12px 28px #183a371f; }
+  .admin-room-photo { position:relative; display:block; height:140px; background:linear-gradient(135deg,#f2f6f2,#e7efeb); }
+  .admin-room-photo img { width:100%; height:100%; object-fit:cover; display:block; }
+  .admin-room-photo .no-photo { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:#7a6a45; font-size:13px; font-weight:700; text-decoration:none; }
+  .admin-room-photo .no-photo small { font-weight:500; color:#8a7a52; }
+  .admin-room-photo .no-photo[hidden] { display:none; }
+  .admin-room-photo img[hidden] { display:none; }
+  .admin-room-body { display:flex; flex-direction:column; gap:10px; padding:16px 18px 18px; flex:1; }
+  .admin-room-title { margin:0; font:700 19px 'Noto Serif TC',serif; }
+  .admin-room-title a { color:#183a37; text-decoration:none; }
+  .admin-room-title a:hover { text-decoration:underline; }
+  .admin-room-meta { display:flex; flex-wrap:wrap; gap:6px; }
+  .admin-room-meta span { padding:3px 10px; border-radius:999px; background:#eef3ef; color:#3f5a4b; font-size:12.5px; font-weight:600; }
+  .admin-room-equip { margin:0; color:#4d5e54; font-size:13px; line-height:1.6; }
+  .admin-room-status { display:grid; gap:4px; font-size:13px; }
+  .admin-room-status .status-badge { align-self:flex-start; display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-weight:700; }
+  .admin-room-status .status-badge::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
+  .admin-room-status .status-free { background:#dff1e6; color:#25704a; }
+  .admin-room-status .status-busy { background:#fbe3dc; color:#9c463b; }
+  .admin-room-status .status-today { color:#6b7a70; }
+  .admin-room-status .pending-link { align-self:flex-start; color:#6d5410; background:#f8eccd; padding:3px 10px; border-radius:999px; font-weight:700; text-decoration:none; }
+  .admin-room-checks { display:grid; gap:6px; margin:0; padding:0; list-style:none; font-size:13px; }
+  .admin-room-checks li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; border-radius:12px; background:#f4f8f5; color:#25704a; font-weight:600; }
+  .admin-room-checks li.is-missing { background:#fbf3e2; color:#7a5b16; }
+  .admin-room-checks a { color:inherit; font-weight:700; white-space:nowrap; }
+  .admin-room-actions { display:flex; align-items:center; gap:8px; margin-top:auto; padding-top:6px; }
+  .admin-room-actions .ui-btn-primary { flex:1; justify-content:center; }
+  .admin-room-delete { margin-left:auto; padding:6px 10px; border-radius:999px; color:#9c463b; font-size:13px; font-weight:700; text-decoration:none; }
+  .admin-room-delete:hover { background:#fbe3dc; }
+</style>
+{% endblock %}
 
 {% block content %}
 <div class="space-ui">
@@ -19,61 +83,125 @@
   <a class="ui-btn" href="/space/map">查看管院平面圖</a>
 </div>
 
+{% macro admin_url(floor_value, todo_value, status_value=status) -%}
+/space/admin/rooms?q={{ q | urlencode }}&floor={{ floor_value if floor_value is not none else '' }}&todo={{ todo_value }}&status={{ status_value }}
+{%- endmacro %}
+
+{# 目前借用狀況：現在有空／使用中的教室、還有幾筆預約待審核 #}
+<h2 class="bar-title">目前借用狀況 <small>{{ now.strftime('%m/%d %H:%M') }}，含今天的排課與預約</small></h2>
+<div class="status-bar" aria-label="目前借用狀況">
+  <a class="status-card is-free{% if status == 'free' %} is-active{% endif %}" href="{{ admin_url(floor, todo, '' if status == 'free' else 'free') }}">
+    <span>現在有空<small>{% if status == 'free' %}再點一次顯示全部{% else %}可以借用的教室{% endif %}</small></span><strong>{{ status_counts.free }}<small>間</small></strong>
+  </a>
+  <a class="status-card is-busy{% if status == 'busy' %} is-active{% endif %}" href="{{ admin_url(floor, todo, '' if status == 'busy' else 'busy') }}">
+    <span>使用中<small>{% if status == 'busy' %}再點一次顯示全部{% else %}正在上課或已被借用{% endif %}</small></span><strong>{{ status_counts.busy }}<small>間</small></strong>
+  </a>
+  <a class="status-card is-pending{% if status == 'pending' %} is-active{% endif %}" href="{{ admin_url(floor, todo, '' if status == 'pending' else 'pending') }}">
+    <span>預約待審核<small>{% if status == 'pending' %}再點一次顯示全部{% else %}點一下看是哪些教室{% endif %}</small></span><strong>{{ status_counts.pending }}<small>筆</small></strong>
+  </a>
+</div>
+
+{# 資料待補：還沒標平面圖、沒照片、沒設備的教室各有幾間，點一下只看那些教室 #}
+<h2 class="bar-title">資料待補 <small>教室資料還缺什麼</small></h2>
+<div class="todo-bar" aria-label="資料待補">
+  {% for key, label in todo_labels.items() %}
+    {% set n = todo_counts[key] %}
+    <a class="todo-card{% if todo == key %} is-active{% elif n == 0 %} is-done{% endif %}"
+       href="{{ admin_url(floor, '' if todo == key else key) }}">
+      <span>{{ label }}
+        <small>{% if todo == key %}再點一次顯示全部{% elif n == 0 %}全部完成{% else %}點一下只看這些教室{% endif %}</small>
+      </span>
+      <strong>{% if n == 0 %}✓{% else %}{{ n }}<small>間</small>{% endif %}</strong>
+    </a>
+  {% endfor %}
+</div>
+
 <form class="admin-search" action="/space/admin/rooms" method="get" role="search">
-  <input type="search" name="q" value="{{ q }}" placeholder="搜尋教室編號、名稱或說明" aria-label="搜尋教室">
+  <input type="search" name="q" value="{{ q }}" placeholder="搜尋教室編號、名稱、說明或設備" aria-label="搜尋教室">
   {% if floor is not none %}<input type="hidden" name="floor" value="{{ floor }}">{% endif %}
+  {% if todo %}<input type="hidden" name="todo" value="{{ todo }}">{% endif %}
+  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
   <button class="ui-btn ui-btn-primary" type="submit">搜尋</button>
 </form>
 
-{% macro admin_url(floor_value) -%}
-/space/admin/rooms?q={{ q | urlencode }}&floor={{ floor_value if floor_value is not none else '' }}
-{%- endmacro %}
 <div class="filter-bar">
   <div class="filter-group" aria-label="依樓層篩選">
     <span>樓層</span>
-    <a class="filter-chip{% if floor is none %} is-active{% endif %}" href="{{ admin_url(none) }}">全部</a>
+    <a class="filter-chip{% if floor is none %} is-active{% endif %}" href="{{ admin_url(none, todo) }}">全部</a>
     {% for f in floor_options %}
-      <a class="filter-chip{% if floor == f %} is-active{% endif %}" href="{{ admin_url(f) }}">{% if f < 0 %}B{{ -f }}{% else %}{{ f }}F{% endif %}</a>
+      <a class="filter-chip{% if floor == f %} is-active{% endif %}" href="{{ admin_url(f, todo) }}">{% if f < 0 %}B{{ -f }}{% else %}{{ f }}F{% endif %}</a>
     {% endfor %}
   </div>
 </div>
 <p class="ui-muted">
   共 {{ rooms | length }} 間教室
-  {%- if q or floor is not none %}　<a href="/space/admin/rooms">清除搜尋</a>{% endif %}
+  {%- if status %}・{{ {'free': '現在有空', 'busy': '使用中', 'pending': '有預約待審核'}[status] }}{% endif %}
+  {%- if todo %}・{{ todo_labels[todo] }}{% endif %}
+  {%- if q or floor is not none or todo or status %}　<a href="/space/admin/rooms">清除篩選</a>{% endif %}
 </p>
 
-<div class="ui-table-wrap">
-  <table class="ui-table">
-    <thead>
-      <tr>
-        <th>教室</th>
-        <th>樓層</th>
-        <th>容量</th>
-        <th>平面圖</th>
-        <th>操作</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for room in rooms %}
-      <tr>
-        <td><strong>{{ room.code }}</strong>｜{{ room.name }}</td>
-        <td>{% if room.floor is none %}—{% elif room.floor < 0 %}B{{ -room.floor }}{% else %}{{ room.floor }}F{% endif %}</td>
-        <td>{% if room.capacity is not none %}{{ room.capacity }} 人{% else %}—{% endif %}</td>
-        <td>{% if room.map_x is not none %}<span class="floor-room-tag is-placed">已標記</span>{% else %}<span class="floor-room-tag is-unplaced">未標記</span>{% endif %}</td>
-        <td>
-          <div class="admin-table-actions">
-            <a class="ui-btn ui-btn-sm" href="/space/{{ room.id }}">查看詳細資訊</a>
-            <a class="ui-btn ui-btn-sm" href="/space/admin/rooms/{{ room.id }}/edit">修改</a>
-            <a class="ui-btn ui-btn-sm" href="/space/admin/rooms/{{ room.id }}/position">設定平面圖位置</a>
-            <a class="ui-btn ui-btn-sm ui-btn-danger" href="/space/admin/rooms/{{ room.id }}/delete">刪除</a>
-          </div>
-        </td>
-      </tr>
-      {% else %}
-      <tr><td colspan="5">{% if q or floor is not none %}找不到符合條件的教室。{% else %}目前沒有教室資料。{% endif %}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<div class="admin-room-list">
+  {% for room in rooms %}
+  {% set edit_url = "/space/admin/rooms/" ~ room.id ~ "/edit" %}
+  <article class="admin-room" data-code="{{ room.code }}" data-photo="{{ room.photo_url or '' }}">
+    <a class="admin-room-photo" href="{{ edit_url }}#photo" aria-label="修改 {{ room.code }} 的照片">
+      <img alt="{{ room.code }} 教室照片" hidden>
+      <span class="no-photo">尚未有照片<small>點這裡上傳</small></span>
+    </a>
+    <div class="admin-room-body">
+      <h2 class="admin-room-title"><a href="{{ edit_url }}">{{ room.code }}｜{{ room.name }}</a></h2>
+      <div class="admin-room-meta">
+        <span>{% if room.floor is none %}樓層未設定{% elif room.floor < 0 %}B{{ -room.floor }}{% else %}{{ room.floor }}F{% endif %}</span>
+        <span>{% if room.capacity is not none %}{{ room.capacity }} 人{% else %}容量未設定{% endif %}</span>
+      </div>
+      <div class="admin-room-status">
+        {% if room.today.busy_now %}
+          <span class="status-badge status-busy">使用中，至 {{ room.today.busy_now.end_time.strftime('%H:%M') }}{% if room.today.busy_now.kind == 'course' %}（{{ room.today.busy_now.label }}）{% endif %}</span>
+        {% else %}
+          <span class="status-badge status-free">現在有空{% if room.today.next_busy %}，至 {{ room.today.next_busy.start_time.strftime('%H:%M') }}{% endif %}</span>
+        {% endif %}
+        <span class="status-today">
+          {%- if room.today.free_today %}今天全天沒有上課或借用
+          {%- else %}今天已登記：{% for s in room.today.slots %}{{ s.start_time.strftime('%H:%M') }}–{{ s.end_time.strftime('%H:%M') }}{% if not loop.last %}、{% endif %}{% endfor %}{% endif -%}
+        </span>
+        {% if room.pending %}<a class="pending-link" href="/booking/admin">{{ room.pending }} 筆預約待審核 →</a>{% endif %}
+      </div>
+      {% if room.equipment %}<p class="admin-room-equip">設備：{{ room.equipment | join('、') }}</p>{% endif %}
+      <ul class="admin-room-checks">
+        {% if room.missing.map %}
+          <li class="is-missing">平面圖：未標記 <a href="/space/admin/rooms/{{ room.id }}/position">去標記 →</a></li>
+        {% else %}
+          <li>平面圖：已標記 <a href="/space/admin/rooms/{{ room.id }}/position">調整</a></li>
+        {% endif %}
+        {% if room.missing.equipment %}
+          <li class="is-missing">設備：未設定 <a href="{{ edit_url }}#equipment">去設定 →</a></li>
+        {% endif %}
+      </ul>
+      <div class="admin-room-actions">
+        <a class="ui-btn ui-btn-sm ui-btn-primary" href="{{ edit_url }}">修改</a>
+        <a class="ui-btn ui-btn-sm" href="/space/{{ room.id }}">查看</a>
+        <a class="admin-room-delete" href="/space/admin/rooms/{{ room.id }}/delete">刪除</a>
+      </div>
+    </div>
+  </article>
+  {% else %}
+  <p>{% if q or floor is not none or todo or status %}找不到符合條件的教室。{% else %}目前沒有教室資料。{% endif %}</p>
+  {% endfor %}
 </div>
 </div>
+<script src="/static/js/room-photos.js"></script>
+<script>
+// 照片：管理員上傳的優先，其次 room-photos.js；都沒有就顯示「尚未有照片」
+(() => {
+  const photos = window.ROOM_PHOTOS || {};
+  document.querySelectorAll('.admin-room').forEach(card => {
+    const info = card.dataset.photo ? { image: card.dataset.photo } : photos[card.dataset.code];
+    if (!info) return;
+    const img = card.querySelector('.admin-room-photo img');
+    const empty = card.querySelector('.no-photo');
+    img.onload = () => { img.hidden = false; empty.hidden = true; };
+    img.src = info.image;
+  });
+})();
+</script>
 {% endblock %}

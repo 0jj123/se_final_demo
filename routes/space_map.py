@@ -20,6 +20,30 @@ FLOOR_MAPS = {
     5: {"label": "5F 五樓", "image": "/static/floorplans/cm-5f.png"},
 }
 
+# 平面圖只顯示主要區域（樓層標題＋平面圖），右側圖例、空間一覽與下方註記不顯示。
+# 圖檔本身不裁切：教室座標仍是「整張圖」的百分比，網頁用外框把主要區域放大顯示。
+MAP_CROP = {"left": 2.0, "top": 6.7, "right": 69.5, "bottom": 95.2}  # 單位：整張圖的 %
+MAP_IMAGE_RATIO = (7680, 4320)  # 官方平面圖原始尺寸（寬, 高）
+
+
+def _crop_style():
+    width = MAP_CROP["right"] - MAP_CROP["left"]
+    height = MAP_CROP["bottom"] - MAP_CROP["top"]
+    img_w, img_h = MAP_IMAGE_RATIO
+    return {
+        # 外框的寬高比 = 主要區域的實際寬高比
+        "ratio": f"{img_w * width / 100:.1f} / {img_h * height / 100:.1f}",
+        # 整張圖相對外框的大小與位移
+        "width": round(10000 / width, 4),
+        "left": round(-MAP_CROP["left"] / width * 100, 4),
+        "top": round(-MAP_CROP["top"] / height * 100, 4),
+    }
+
+
+MAP_CROP_STYLE = _crop_style()
+for _floor_map in FLOOR_MAPS.values():
+    _floor_map["crop"] = MAP_CROP_STYLE
+
 # 各教室在平面圖上的範圍：(樓層, 左, 上, 寬, 高)，單位是圖片寬高的百分比。
 # 對應目前的 static/floorplans 圖檔，換圖時要一起更新。
 # 管理員在設定位置頁拖曳出的框（rooms.map_w / map_h）優先；都沒有時用預設大小的框。
@@ -112,10 +136,19 @@ async def public_map(
         """,
         (floor,),
     )
-    rooms = await cursor.fetchall()
+    rooms = [dict(room) for room in await cursor.fetchall()]
     placed = [room for room in rooms if has_position(room)]
     unplaced = [room for room in rooms if not has_position(room)]
     boxes = {room["id"]: box for room in placed if (box := room_box(room))}
+
+    # 本層教室卡片也顯示即時狀態（跟空間查詢頁同一套算法；在函式內匯入避免循環匯入）
+    from datetime import datetime
+    from routes.space import fetch_occupancy, today_status
+    now = datetime.now()
+    occupancy = await fetch_occupancy(conn, now.date(), now.date())
+    for room in rooms:
+        room["today"] = today_status([s for s in occupancy if s["room_id"] == room["id"]], now)
+        room["on_map"] = has_position(room)
     return templates.TemplateResponse(
         request, "space/map.html",
         {

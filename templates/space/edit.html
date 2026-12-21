@@ -175,7 +175,7 @@
         <textarea name="description" rows="4" maxlength="5000">{{ room.description or '' }}</textarea>
       </label>
       <label>教室設備（用頓號或逗號分隔，可留空）
-        <input name="equipment" value="{{ (room.equipment or [])|join('、') }}" maxlength="2000" placeholder="投影機、白板、麥克風">
+        <input name="equipment" id="equipment" value="{{ (room.equipment or [])|join('、') }}" maxlength="2000" placeholder="投影機、白板、麥克風">
       </label>
       <label>360 全景圖片網址（可留空）
         <input name="pano_url" value="{{ room.pano_url or '' }}" maxlength="255" placeholder="https://… 或 /static/panoramas/教室照片.jpg">
@@ -188,7 +188,7 @@
     </form>
     <p id="message" role="status" aria-live="polite"></p>
   </section>
-  <section class="photo-card" aria-label="教室照片">
+  <section class="photo-card" id="photo" aria-label="教室照片">
     <h2>教室照片</h2>
     <p class="ui-muted" id="photoState">{% if photo_url %}目前顯示的是管理員上傳的照片。{% else %}目前沒有上傳照片，顯示的是預設照片（沒有的話就不顯示）。{% endif %}</p>
     <img class="photo-preview" id="photoPreview" alt="{{ room.code }} 教室照片" {% if not photo_url %}hidden{% endif %} src="{{ photo_url }}">

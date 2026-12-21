@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, Request, Depends, HTTPException, Form, UploadFile, File
 from fastapi.responses import RedirectResponse, Response
@@ -10,7 +11,7 @@ from datetime import date, datetime, timedelta
 
 from db import getDB
 from routes.auth import get_current_user, require_login, csrf_token, check_csrf
-from routes.space_map import router as map_router, has_position, FLOOR_MAPS
+from routes.space_map import router as map_router, has_position, room_box, FLOOR_MAPS
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
@@ -90,6 +91,20 @@ def parse_equipment(text: str) -> list[str]:
     if len(items) > 30:
         raise HTTPException(status_code=400, detail="設備最多 30 項")
     return items
+
+
+# 教室管理頁的「待處理」項目
+TODO_LABELS = {"map": "未標記平面圖", "photo": "沒有照片", "equipment": "沒有設備"}
+ROOM_PHOTOS_JS = Path(__file__).resolve().parent.parent / "static" / "js" / "room-photos.js"
+
+
+def default_photo_codes() -> set[str]:
+    """room-photos.js 裡有預設照片的教室編號（沒有上傳照片時用這些）。"""
+    try:
+        text = ROOM_PHOTOS_JS.read_text(encoding="utf-8")
+    except OSError:
+        return set()
+    return set(re.findall(r"['\"]([^'\"]+)['\"]\s*:\s*\{", text))
 
 
 # 上傳照片：只接受常見圖片格式，依檔案開頭判斷真正格式，不相信副檔名
@@ -226,7 +241,7 @@ async def detail(
     cursor = await conn.execute(
         """
         SELECT id, code, name, floor, capacity,
-               description, pano_url, map_x, map_y, map_floor, equipment,
+               description, pano_url, map_x, map_y, map_floor, map_w, map_h, equipment,
                photo_type IS NOT NULL AS has_photo, photo_version
         FROM rooms
         WHERE id = %s
@@ -257,7 +272,10 @@ async def detail(
             "date": day,
             "weekday": WEEKDAY_NAMES[i],
             "is_today": day == date.today(),
+            "is_past": day < date.today(),
             "slots": [b for b in bookings if b["day"] == day],
+            # 點這一天就帶著教室和日期到預約頁（訪客會先登入）
+            "booking_url": booking_url(user, room["id"], day),
         })
 
     return templates.TemplateResponse(
@@ -273,6 +291,11 @@ async def detail(
             "next_week": (monday + timedelta(days=7)).isoformat(),
             "is_this_week": monday <= date.today() <= sunday,
             "week_booking_url": booking_url(user, room["id"], monday),
+            # 詳細頁直接顯示這間教室在平面圖上的位置
+            "location": (
+                {"map": FLOOR_MAPS[room["floor"]], "box": room_box(room)}
+                if room["on_map"] else None
+            ),
         },
     )
 
@@ -282,6 +305,8 @@ async def admin_rooms(
     request: Request,
     q: str = "",
     floor: str = "",
+    todo: str = "",
+    status: str = "",
     conn=Depends(getDB),
 ):
     # 後端檢查：只有管理員可以使用
@@ -293,20 +318,65 @@ async def admin_rooms(
 
     cursor = await conn.execute(
         """
-        SELECT id, code, name, floor, capacity, map_x, map_y, map_floor
+        SELECT id, code, name, floor, capacity, map_x, map_y, map_floor, equipment,
+               photo_type IS NOT NULL AS has_photo, photo_version
         FROM rooms
         WHERE (%(q)s = '' OR code ILIKE %(kw)s OR name ILIKE %(kw)s OR description ILIKE %(kw)s
                OR EXISTS (SELECT 1 FROM unnest(equipment) AS e WHERE e ILIKE %(kw)s))
-        ORDER BY code
+        ORDER BY floor NULLS LAST, code
         """,
         {"q": q, "kw": f"%{q}%"},
     )
-    rooms = await cursor.fetchall()
+    default_photos = default_photo_codes()
+    rooms = []
+    for row in await cursor.fetchall():
+        room = add_links(row, user)
+        # 每間教室還缺什麼：平面圖位置、照片（上傳的或 room-photos.js 的）、設備
+        room["missing"] = {
+            "map": not room["on_map"],
+            "photo": not room["photo_url"] and room["code"] not in default_photos,
+            "equipment": not room["equipment"],
+        }
+        rooms.append(room)
+
+    # 即時借用狀況：跟空間查詢頁同一套算法（今天的排課＋待審核／已核准預約）
+    now = datetime.now()
+    occupancy = await fetch_occupancy(conn, now.date(), now.date())
+    cursor = await conn.execute(
+        """
+        SELECT room_id, COUNT(*) AS n FROM bookings
+        WHERE status = 'pending' AND booking_date >= %s
+        GROUP BY room_id
+        """,
+        (now.date(),),
+    )
+    pending = {row["room_id"]: row["n"] for row in await cursor.fetchall()}
+    for room in rooms:
+        room["today"] = today_status([s for s in occupancy if s["room_id"] == room["id"]], now)
+        room["pending"] = pending.get(room["id"], 0)
 
     # 樓層按鈕只列出目前搜尋結果裡有的樓層
     floor_options = sorted({r["floor"] for r in rooms if r["floor"] is not None})
     if floor_value is not None:
         rooms = [r for r in rooms if r["floor"] == floor_value]
+
+    # 上方統計都依目前的搜尋與樓層計算；點了只顯示那些教室
+    status_counts = {
+        "free": sum(1 for r in rooms if not r["today"]["busy_now"]),
+        "busy": sum(1 for r in rooms if r["today"]["busy_now"]),
+        "pending": sum(r["pending"] for r in rooms),
+    }
+    todo = todo if todo in TODO_LABELS else ""
+    todo_counts = {key: sum(r["missing"][key] for r in rooms) for key in TODO_LABELS}
+    status = status if status in ("free", "busy", "pending") else ""
+    if status == "free":
+        rooms = [r for r in rooms if not r["today"]["busy_now"]]
+    elif status == "busy":
+        rooms = [r for r in rooms if r["today"]["busy_now"]]
+    elif status == "pending":
+        rooms = [r for r in rooms if r["pending"]]
+    if todo:
+        rooms = [r for r in rooms if r["missing"][todo]]
 
     return templates.TemplateResponse(
         request,
@@ -317,6 +387,12 @@ async def admin_rooms(
             "q": q,
             "floor": floor_value,
             "floor_options": floor_options,
+            "todo": todo,
+            "todo_counts": todo_counts,
+            "status": status,
+            "status_counts": status_counts,
+            "now": now,
+            "todo_labels": TODO_LABELS,
             "notice": request.session.pop("room_notice", None),
         },
     )
