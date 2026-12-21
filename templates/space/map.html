@@ -1,30 +1,38 @@
 {% extends "base.html" %}
 {% block title %}管院平面圖｜{{ map.label }}{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/css/space-map.css?v=2">
-<link rel="stylesheet" href="/static/css/space.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/space-map.css?v=5">
+<link rel="stylesheet" href="/static/css/space.css?v=2">{% endblock %}
 {% block content %}
 <div class="space-ui">
-<h2>管理學院平面圖</h2>
-<div class="space-nav">
-  <a class="ui-btn" href="/space/">← 返回教室查詢</a>
-  {% if user and user.role == 'admin' %}<a class="ui-btn" href="/space/admin/rooms">教室管理與位置設定</a>{% endif %}
+<header class="map-page-head">
+  <div>
+    <a class="map-back" href="/space/">← 返回教室查詢</a>
+    <h2>管理學院平面圖</h2>
+  </div>
+  {% if user and user.role == 'admin' %}<a class="ui-btn ui-btn-sm" href="/space/admin/rooms">教室管理</a>{% endif %}
+</header>
+
+{# 一列工具列：左邊切樓層，右邊縮放與完整原圖 #}
+<div class="map-bar">
+  <nav class="seg" aria-label="選擇樓層">
+    {% for floor_number, info in floor_maps.items() %}
+    <a href="/space/map?floor={{ floor_number }}" title="{{ info.label }}"{% if floor_number == floor %} class="is-active" aria-current="page"{% endif %}>{{ info.label.split(' ')[0] }}</a>
+    {% endfor %}
+  </nav>
+  <div class="map-bar-right">
+    <div class="seg" role="group" aria-label="平面圖大小">
+      <button type="button" data-map-zoom="1" class="is-active">適合寬度</button>
+      <button type="button" data-map-zoom="1.5">150%</button>
+      <button type="button" data-map-zoom="2">200%</button>
+    </div>
+    <a class="map-full-link" href="{{ map.image }}" target="_blank" rel="noopener">完整原圖 ↗</a>
+  </div>
 </div>
-<div class="filter-group" aria-label="選擇樓層">
-  {% for floor_number, info in floor_maps.items() %}
-  <a class="filter-chip" href="/space/map?floor={{ floor_number }}" {% if floor_number == floor %}aria-current="page"{% endif %}>{{ info.label }}</a>
-  {% endfor %}
-</div>
-<h3>{{ map.label }}</h3>
-<p class="map-note">有外框的教室可點擊查看資訊；藍色外框為目前選取教室。可放大圖片並橫向、縱向捲動。</p>
-<div class="map-toolbar">
-  <button class="ui-btn ui-btn-sm" type="button" data-map-zoom="1">適合寬度</button>
-  <button class="ui-btn ui-btn-sm" type="button" data-map-zoom="1.5">放大 150%</button>
-  <button class="ui-btn ui-btn-sm" type="button" data-map-zoom="2">放大 200%</button>
-  <a class="ui-btn ui-btn-sm" href="{{ map.image }}" target="_blank" rel="noopener">開啟完整原圖</a>
-</div>
+<p class="map-hint">點平面圖上的教室查看資訊，藍框是目前選取的教室。</p>
 <div class="map-layout">
 <div class="map-scroll" tabindex="0" aria-label="可捲動的樓層平面圖">
-  <div class="map-canvas" id="mapCanvas">
+  <div class="map-crop" id="mapCrop" style="aspect-ratio: {{ map.crop.ratio }};">
+  <div class="map-canvas" id="mapCanvas" style="width: {{ map.crop.width }}%; left: {{ map.crop.left }}%; top: {{ map.crop.top }}%;">
     <img src="{{ map.image }}" alt="管理學院{{ map.label }}平面圖">
     {% for room in placed %}
     {% set box = boxes.get(room.id) %}
@@ -41,6 +49,7 @@
     {% endif %}
     {% endfor %}
   </div>
+  </div>
 </div>
 <aside class="map-side" id="mapSide" aria-live="polite">
   <img id="sidePhoto" alt="" hidden>
@@ -55,15 +64,21 @@
   {% for room in rooms %}
   <li class="floor-room-card">
     <h4><a href="/space/{{ room.id }}">{{ room.code }}｜{{ room.name }}</a></h4>
-    {% if room in unplaced %}
-      <span class="floor-room-tag is-unplaced">尚未標記位置</span>
-    {% else %}
-      <span class="floor-room-tag is-placed">已標記在平面圖上</span>
-    {% endif %}
+    <div class="floor-room-meta">
+      {% if room.capacity is not none %}<span class="floor-room-chip">{{ room.capacity }} 人</span>{% endif %}
+      {% if room.today.busy_now %}
+        <span class="floor-room-chip is-busy">使用中，至 {{ room.today.busy_now.end_time.strftime('%H:%M') }}</span>
+      {% else %}
+        <span class="floor-room-chip is-free">現在有空{% if room.today.next_busy %}，至 {{ room.today.next_busy.start_time.strftime('%H:%M') }}{% endif %}</span>
+      {% endif %}
+    </div>
+    {% if not room.on_map %}<p class="floor-room-note">尚未標記在平面圖上</p>{% endif %}
     <div class="floor-room-actions">
-      <a class="ui-btn ui-btn-sm" href="/space/{{ room.id }}">查看詳情</a>
-      {% if room not in unplaced %}<a class="ui-btn ui-btn-sm" href="/space/map?floor={{ floor }}&room={{ room.id }}">在圖上顯示</a>{% endif %}
-      {% if user and user.role == 'admin' %}<a class="ui-btn ui-btn-sm" href="/space/admin/rooms/{{ room.id }}/position">設定位置</a>{% endif %}
+      {% if room.on_map %}
+        <a class="ui-btn ui-btn-sm ui-btn-primary" href="/space/map?floor={{ floor }}&room={{ room.id }}" data-show-room="{{ room.id }}">在圖上顯示</a>
+      {% endif %}
+      <a class="ui-btn ui-btn-sm" href="/space/{{ room.id }}">詳情</a>
+      {% if user and user.role == 'admin' %}<a class="floor-room-admin" href="/space/admin/rooms/{{ room.id }}/position">{% if room.on_map %}調整位置{% else %}設定位置{% endif %}</a>{% endif %}
     </div>
   </li>
   {% endfor %}
@@ -73,7 +88,7 @@
 {% endif %}
 </div>
 {% endblock %}
-{% block scripts %}<script src="/static/js/space-map.js?v=2"></script>
+{% block scripts %}<script src="/static/js/space-map.js?v=4"></script>
 <script src="/static/js/room-photos.js"></script>
 <script>
 const mapRooms = document.querySelectorAll('.map-pin, .map-area');
@@ -88,6 +103,14 @@ mapRooms.forEach(pin => pin.addEventListener('click', e => {
   const bookUrl = '/booking/?room_id=' + pin.dataset.id;
   document.getElementById('sideBook').href = {{ 'true' if user else 'false' }} ? bookUrl : '/login?next=' + encodeURIComponent(bookUrl);
   document.getElementById('sideActions').hidden = false;
+}));
+// 本層教室卡片的「在圖上顯示」：直接在圖上選取並捲過去，不用重新載入頁面
+document.querySelectorAll('[data-show-room]').forEach(link => link.addEventListener('click', e => {
+  const target = document.querySelector(`.map-pin[data-id="${link.dataset.showRoom}"], .map-area[data-id="${link.dataset.showRoom}"]`);
+  if (!target) return;
+  e.preventDefault();
+  target.click();
+  target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
 }));
 // 從教室清單或詳細頁的「平面圖位置」按鈕進來時，自動選取該教室並捲到標記位置
 (() => {

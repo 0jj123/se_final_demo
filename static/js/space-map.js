@@ -1,7 +1,10 @@
 document.querySelectorAll("[data-map-zoom]").forEach(button => {
   button.addEventListener("click", () => {
-    const canvas = document.getElementById("mapCanvas");
-    if (canvas) canvas.style.width = `${Number(button.dataset.mapZoom) * 100}%`;
+    // 有裁切外框時放大外框；整張圖跟著外框一起放大，教室位置不會跑掉
+    const target = document.getElementById("mapCrop") || document.getElementById("mapCanvas");
+    if (target) target.style.width = `${Number(button.dataset.mapZoom) * 100}%`;
+    // 分段按鈕標出目前的大小
+    document.querySelectorAll("[data-map-zoom]").forEach(b => b.classList.toggle("is-active", b === button));
   });
 });
 

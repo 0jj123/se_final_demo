@@ -9,6 +9,15 @@
   .room-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:20px; }
   .room-card { background:#fff; border:1px solid #dbe8e1; border-radius:24px; padding:0 24px 20px; overflow:hidden; overflow-wrap:anywhere; display:flex; flex-direction:column; }
   .room-card:hover { box-shadow:0 12px 28px #183a371f; }
+  /* 整張卡片都能點進詳細頁：標題連結的範圍撐滿整張卡片；
+     「平面圖位置」「預約這間」等按鈕放在上層，點它們仍然各自跳轉 */
+  .room-card { position:relative; cursor:pointer; transition:box-shadow .15s, transform .15s; }
+  .room-card:hover { transform:translateY(-2px); }
+  .room-card h3 a { color:inherit; }
+  .room-card h3 a::after { content:""; position:absolute; inset:0; z-index:1; border-radius:24px; }
+  .room-card h3 a:focus-visible::after { outline:3px solid #183a37; outline-offset:-3px; }
+  .room-card:hover h3 a { text-decoration:underline; }
+  .room-actions .ui-btn { position:relative; z-index:2; }
   .room-card h3 { margin:0 -24px 16px; padding:30px 24px; font:700 21px 'Noto Serif TC',serif; background:#d6ebdf; }
   .room-card:nth-child(8n+1) h3 { background:#d6ebdf; }
   .room-card:nth-child(8n+2) h3 { background:#f9ddd1; }
