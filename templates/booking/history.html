@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% block title %}我的借用紀錄｜管院空間與排課系統{% endblock %}
 {% block head %}
+<style>
+  /* 借用紀錄查詢 */
+  .hs-search { display:flex; gap:10px; margin:6px 0 12px; }
+  .hs-search input { flex:1; min-width:0; padding:12px 20px; border:2px solid #183a37; border-radius:99px; font:inherit; background:#fff; }
+  .hs-search button { padding:12px 26px; border:0; border-radius:99px; background:#183a37; color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+  .hs-chips { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; }
+  .hs-chip { padding:7px 16px; border:1px solid #dbe8e1; border-radius:999px; background:#fff; color:#183a37; font-weight:700; font-size:14px; text-decoration:none; }
+  .hs-chip:hover { background:#eef6f1; }
+  .hs-chip.is-active { background:#183a37; border-color:#183a37; color:#fff; }
+  .hs-result { margin:0 0 6px; color:#6b7a70; font-size:14px; }
+</style>
+
 <link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=12">
 <style>
   /* 借用紀錄：把導覽頁籤放進蜜桃色標題框，和「教室預約」頁一致。 */
@@ -80,6 +92,19 @@
     {% endif %}
     <p class="bk-policy-small">取消預約說明：待審核的預約可在開始前取消；已核准的預約須至少提前 12 小時自行取消。若距離開始時間不足 12 小時，請聯絡系辦協助處理。</p>
     <div class="ag-section-title-row"><div><span class="ag-section-overline">01 / YOUR HISTORY</span><h2>申請紀錄</h2></div><a class="ag-text-link" href="/booking/">返回預約首頁 ↗</a></div>
+    {# 查詢：關鍵字＋狀態 #}
+    <form class="hs-search" action="/booking/history" method="get" role="search">
+      <input type="search" name="q" value="{{ q }}" placeholder="搜尋教室、物品、編號或日期（例如 管112、投影筆、#16、12/15）" aria-label="搜尋借用紀錄">
+      {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+      <button type="submit">搜尋</button>
+    </form>
+    <div class="hs-chips" aria-label="依狀態篩選">
+      <a class="hs-chip{% if not status %} is-active{% endif %}" href="/booking/history{% if q %}?q={{ q | urlencode }}{% endif %}">全部 {{ total }}</a>
+      {% for key, label in status_labels.items() %}{% if status_counts[key] %}
+      <a class="hs-chip{% if status == key %} is-active{% endif %}" href="/booking/history?status={{ key }}{% if q %}&q={{ q | urlencode }}{% endif %}">{{ label }} {{ status_counts[key] }}</a>
+      {% endif %}{% endfor %}
+    </div>
+    {% if q or status %}<p class="hs-result">找到 {{ bookings | length }} 筆　<a href="/booking/history">清除查詢</a></p>{% endif %}
     {% if bookings %}
     <div class="ag-table-scroll"><table class="ag-data-table ag-history-table">
       <thead><tr><th>編號</th><th>教室</th><th>日期與時間</th><th>借用物品</th><th>審核</th><th>借還狀態</th><th>審核意見</th><th>操作</th></tr></thead>
@@ -124,6 +149,7 @@
         </tr>
       {% endfor %}
       </tbody></table></div>
+    {% elif q or status %}<div class="ag-empty-records">找不到符合的紀錄。<a class="ag-text-link" href="/booking/history">清除查詢 ↗</a></div>
     {% else %}<div class="ag-empty-records">尚無借用紀錄。<a class="ag-text-link" href="/booking/">探索可預約教室 ↗</a></div>{% endif %}
   </section>
   <dialog class="bk-cancel-dialog" id="bk-cancel-dialog" aria-labelledby="bk-cancel-heading">

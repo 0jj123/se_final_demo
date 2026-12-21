@@ -2,162 +2,285 @@
 {% block title %}管理員預約管理｜管院空間與排課系統{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=14">
+<style>
+  .bk-adm { --ink:#183a37; --muted:#6b7a70; --line:#dbe8e1; }
+  .bk-top-actions { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 18px; }
+  .bk-top-actions .ui-btn { border-radius:999px; padding:0 20px; }
+  .bk-flash { margin:0 0 18px; padding:12px 16px; border-radius:14px; font-weight:700; }
+  .bk-flash.ok { background:#dff1e6; color:#25704a; }
+  .bk-flash.err { background:#fbe3dc; color:#9c463b; }
+  .bk-bar-title { display:flex; align-items:baseline; gap:10px; margin:4px 0 10px; font-size:15px; color:var(--ink); }
+  .bk-bar-title small { color:var(--muted); font-weight:500; }
+  /* 上方統計：名稱在前、數字在後 */
+  .bk-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:22px; }
+  .bk-stat { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:16px 18px; border-radius:18px; border:1.5px solid transparent; text-decoration:none; transition:box-shadow .15s, transform .15s; }
+  .bk-stat:hover { box-shadow:0 8px 20px #183a371a; transform:translateY(-1px); }
+  .bk-stat span { display:grid; gap:2px; font-weight:700; font-size:15px; }
+  .bk-stat small { font-weight:500; font-size:12px; opacity:.8; }
+  .bk-stat strong { font:700 30px/1 'Noto Serif TC',serif; white-space:nowrap; }
+  .bk-stat strong small { margin-left:3px; font:600 13px system-ui,sans-serif; }
+  .bk-stat.c-pending { background:#f8eccd; color:#6d5410; }
+  .bk-stat.c-today { background:#dcebf7; color:#22507a; }
+  .bk-stat.c-out { background:#e5ddf7; color:#4b3a7a; }
+  .bk-stat.c-overdue { background:#fbe3dc; color:#9c463b; }
+  .bk-stat.c-damage { background:#f4dfeb; color:#8a2f5e; }
+  .bk-stat.is-zero { opacity:.6; }
+  .bk-stat.is-active { box-shadow:0 0 0 2px currentColor inset; opacity:1; }
+  /* 物品庫存 */
+  .bk-inv { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; margin-bottom:22px; }
+  .bk-inv-card { padding:16px 18px; background:#fff; border:1px solid var(--line); border-radius:18px; }
+  .bk-inv-card h3 { display:flex; justify-content:space-between; align-items:baseline; margin:0 0 10px; font:700 17px 'Noto Serif TC',serif; color:var(--ink); }
+  .bk-inv-card h3 strong { font-size:22px; }
+  .bk-inv-card h3 strong small { font:600 12px system-ui,sans-serif; color:var(--muted); margin-left:3px; }
+  .bk-inv-bar { display:flex; height:8px; border-radius:99px; overflow:hidden; background:#eef3ef; margin-bottom:8px; }
+  .bk-inv-bar i { display:block; height:100%; }
+  .bk-inv-bar .i-out { background:#9b87d6; } .bk-inv-bar .i-bad { background:#d2648f; } .bk-inv-bar .i-ok { background:#5aa77d; }
+  .bk-inv-legend { display:flex; flex-wrap:wrap; gap:4px 12px; margin:0; padding:0; list-style:none; font-size:12.5px; color:var(--muted); }
+  .bk-inv-legend b { color:var(--ink); }
+  .bk-inv-legend b.bk-od { color:#9c463b; }
+  /* 預約卡片 */
+  .bk-chip { padding:7px 16px; border:1px solid var(--line); border-radius:999px; background:#fff; color:var(--ink); font-weight:700; font-size:14px; text-decoration:none; }
+  .bk-chip.is-active { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .bk-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 14px; }
+  .bk-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:16px; align-items:stretch; }
+  .bk-card { display:flex; flex-direction:column; gap:10px; padding:18px 20px; background:#fff; border:1px solid var(--line); border-left:6px solid #c9d6ce; border-radius:20px; scroll-margin-top:96px; }
+  .bk-card:target { box-shadow:0 0 0 3px #183a37; }
+  .bk-card.s-pending { border-left-color:#e2b84b; } .bk-card.s-to_checkout { border-left-color:#5b8fc4; }
+  .bk-card.s-out { border-left-color:#9b87d6; } .bk-card.s-overdue { border-left-color:#d45a46; }
+  .bk-card.has-damage { border-left-color:#d2648f; }
+  .bk-card-top { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+  .bk-card-top h3 { margin:0; font:700 18px 'Noto Serif TC',serif; color:var(--ink); }
+  .bk-card-top h3 small { display:block; margin-top:2px; font:500 13px system-ui,sans-serif; color:var(--muted); }
+  .bk-badge { flex-shrink:0; padding:4px 10px; border-radius:999px; font-size:12.5px; font-weight:700; white-space:nowrap; }
+  .b-pending { background:#f8eccd; color:#6d5410; } .b-to_checkout { background:#dcebf7; color:#22507a; }
+  .b-out { background:#e5ddf7; color:#4b3a7a; } .b-overdue { background:#fbe3dc; color:#9c463b; }
+  .b-returned { background:#dff1e6; color:#25704a; } .b-done { background:#eef0ee; color:#6b7a70; }
+  .bk-when { margin:0; font-weight:700; color:var(--ink); }
+  .bk-when span { font-weight:500; color:var(--muted); }
+  .bk-rows { display:grid; gap:4px; margin:0; font-size:13.5px; }
+  .bk-rows div { display:flex; gap:8px; }
+  .bk-rows dt { flex:0 0 64px; color:var(--muted); }
+  .bk-rows dd { margin:0; color:#33463c; }
+  .bk-warn { margin:0; padding:8px 12px; border-radius:12px; background:#fbe3dc; color:#9c463b; font-size:13px; font-weight:600; }
+  .bk-damage { padding:10px 12px; border-radius:12px; background:#fbeef5; color:#7a2952; font-size:13px; display:grid; gap:4px; }
+  .bk-act { display:grid; gap:8px; margin-top:auto; padding-top:12px; border-top:1px dashed var(--line); }
+  .bk-act label { display:grid; gap:4px; font-size:13px; font-weight:700; color:var(--ink); }
+  .bk-act input, .bk-act textarea { padding:9px 12px; border:1px solid #c9d6ce; border-radius:12px; font:inherit; }
+  .bk-act .bk-hint { margin:0; font-size:12.5px; color:var(--muted); }
+  .bk-act .ui-btn { border-radius:999px; padding:0 20px; }
+  .bk-act-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .bk-item-check { display:grid; grid-template-columns:1fr 64px 64px; gap:6px; align-items:center; font-size:13px; }
+  .bk-item-check input { padding:6px 8px; text-align:center; }
+  .bk-item-check .h { font-size:12px; color:var(--muted); text-align:center; }
+  .bk-group { display:flex; align-items:baseline; gap:8px; margin:6px 0 12px; font-size:16px; color:var(--ink); }
+  .bk-group small { color:var(--muted); font-weight:500; font-size:13px; }
+  .bk-list + .bk-group { margin-top:28px; }
+  .bk-act-bar { display:flex; flex-wrap:wrap; gap:8px; margin-top:auto; padding-top:12px; border-top:1px dashed var(--line); }
+  .bk-act-bar .ui-btn { border-radius:999px; padding:0 20px; }
+  .bk-dlg { width:min(460px, calc(100vw - 32px)); padding:0; border:0; border-radius:22px; box-shadow:0 24px 60px #0003; }
+  .bk-dlg::backdrop { background:#183a3766; }
+  .bk-dlg-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:20px 22px 0; }
+  .bk-dlg-head h3 { margin:0; font:700 19px 'Noto Serif TC',serif; color:var(--ink); }
+  .bk-dlg-head h3 small { display:block; margin-top:3px; font:500 13px system-ui,sans-serif; color:var(--muted); }
+  .bk-dlg-close { border:0; background:#eef3ef; width:32px; height:32px; border-radius:50%; font-size:18px; cursor:pointer; color:var(--ink); }
+  .bk-dlg-form { margin:0; padding:16px 22px 22px; border-top:0; }
+  .bk-done-note { margin:0; color:var(--muted); font-size:13px; }
+</style>
 {% endblock %}
+{% macro booking_card(b) %}
+{% set damage_pending = b.damage_status == 'pending' %}
+{% set weekdays = ['一', '二', '三', '四', '五', '六', '日'] %}
+    <article class="bk-card s-{{ b.stage }}{% if damage_pending %} has-damage{% endif %}" id="b{{ b.id }}">
+      <div class="bk-card-top">
+        <h3>{{ b.room_code }}｜{{ b.room_name }}<small>#{{ b.id }}・{{ b.username }}</small></h3>
+        {% if damage_pending %}<span class="bk-badge b-overdue">損壞待處理</span>
+        {% elif b.stage == 'pending' %}<span class="bk-badge b-pending">待審核</span>
+        {% elif b.stage == 'to_checkout' %}<span class="bk-badge b-to_checkout">{% if b.is_today %}今天要借出{% else %}已核准・待借出{% endif %}</span>
+        {% elif b.stage == 'out' %}<span class="bk-badge b-out">借出中</span>
+        {% elif b.stage == 'overdue' %}<span class="bk-badge b-overdue">逾期未還</span>
+        {% elif b.stage == 'returned' %}<span class="bk-badge b-returned">已歸還</span>
+        {% else %}<span class="bk-badge b-done">{{ {'rejected': '已退件', 'cancelled': '已取消', 'expired': '已逾期（未審核）', 'missed': '未領取（已過時間）'}[b.stage] }}</span>{% endif %}
+      </div>
+      <p class="bk-when">{{ b.booking_date.strftime('%m/%d') }}（{{ weekdays[b.booking_date.weekday()] }}）{{ b.start_time.strftime('%H:%M') }}–{{ b.end_time.strftime('%H:%M') }}
+        {% if b.is_today %}<span>・今天</span>{% endif %}</p>
+      <dl class="bk-rows">
+        <div><dt>申請人</dt><dd>{% if b.applicant_name %}{{ b.applicant_name }}（{{ b.applicant_student_id }}）{% else %}未登記學號{% endif %}</dd></div>
+        <div><dt>借用物品</dt><dd>{% if b.item_list %}{% for i in b.item_list %}{{ i.name }} × {{ i.quantity }}{% if not loop.last %}、{% endif %}{% endfor %}{% else %}無{% endif %}</dd></div>
+        {% if b.checked_out_at %}<div><dt>領取</dt><dd>{{ b.checked_out_at.strftime('%m/%d %H:%M') }}{% if b.checkout_student_id %}・學號 {{ b.checkout_student_id }} ✓{% endif %}</dd></div>{% endif %}
+        {% if b.returned_at %}<div><dt>歸還</dt><dd>{{ b.returned_at.strftime('%m/%d %H:%M') }}{% if b.return_student_id %}・學號 {{ b.return_student_id }} ✓{% endif %}</dd></div>{% endif %}
+        {% if b.review_comment %}<div><dt>審核意見</dt><dd>{{ b.review_comment }}</dd></div>{% endif %}
+      </dl>
+      {% if b.course_conflict and b.stage in ('pending', 'to_checkout') %}<p class="bk-warn">撞課：{{ b.course_conflict }}</p>{% endif %}
+
+      {% if b.damage_items %}
+      <div class="bk-damage">
+        <strong>{% if damage_pending %}損壞／遺失（待處理）{% else %}損壞／遺失（{{ '已賠償' if b.damage_status == 'compensated' else '已修好' }}）{% endif %}</strong>
+        <span>{% for i in b.damage_items %}{{ i.name }}{% if i.damaged %} 損壞 {{ i.damaged }}{% endif %}{% if i.lost %} 遺失 {{ i.lost }}{% endif %}{% if not loop.last %}、{% endif %}{% endfor %}</span>
+        <span>負責人：{{ b.applicant_name or b.username }}{% if b.applicant_student_id %}（學號 {{ b.applicant_student_id }}）{% endif %}・帳號 {{ b.username }}</span>
+        {% if b.damage_note %}<span>說明：{{ b.damage_note }}</span>{% endif %}
+      </div>
+      {% endif %}
+
+      {# 依目前階段顯示要做的動作 #}
+      {% if b.stage == 'pending' %}
+      <div class="bk-act-bar">
+        <button class="ui-btn ui-btn-sm ui-btn-primary" type="button" data-open="dlg{{ b.id }}">審核</button>
+      </div>
+      <dialog class="bk-dlg" id="dlg{{ b.id }}" aria-label="審核預約">
+        <div class="bk-dlg-head"><h3>審核預約<small>#{{ b.id }}・{{ b.room_code }}・{{ b.booking_date.strftime('%m/%d') }} {{ b.start_time.strftime('%H:%M') }}–{{ b.end_time.strftime('%H:%M') }}</small></h3>
+          <button type="button" class="bk-dlg-close" data-close aria-label="關閉">×</button></div>
+      <form class="bk-act bk-dlg-form" action="/booking/admin/review" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="booking_id" value="{{ b.id }}">
+        <textarea name="review_comment" rows="2" maxlength="1000" placeholder="審核意見（選填）" aria-label="第 {{ b.id }} 筆審核意見"></textarea>
+        <div class="bk-act-row">
+          {% if not b.course_conflict %}<button class="ui-btn ui-btn-sm ui-btn-primary" type="submit" name="action" value="approved">核准</button>{% endif %}
+          <button class="ui-btn ui-btn-sm" type="submit" name="action" value="rejected" onclick="return confirm('確定要退件第 {{ b.id }} 筆預約嗎？')">退件</button>
+        </div>
+      </form>
+      </dialog>
+      {% elif b.stage == 'to_checkout' %}
+      <div class="bk-act-bar">
+        <button class="ui-btn ui-btn-sm ui-btn-primary" type="button" data-open="dlg{{ b.id }}">核對並借出</button>
+      </div>
+      <dialog class="bk-dlg" id="dlg{{ b.id }}" aria-label="核對學號並借出">
+        <div class="bk-dlg-head"><h3>核對學號並借出<small>#{{ b.id }}・{{ b.room_code }}・{{ b.booking_date.strftime('%m/%d') }} {{ b.start_time.strftime('%H:%M') }}–{{ b.end_time.strftime('%H:%M') }}</small></h3>
+          <button type="button" class="bk-dlg-close" data-close aria-label="關閉">×</button></div>
+      <form class="bk-act bk-dlg-form" action="/booking/admin/checkout" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="booking_id" value="{{ b.id }}">
+        <label>領取人學號（看學生證輸入）
+          <input name="student_id" maxlength="20" required autocomplete="off" placeholder="例如 112213001">
+        </label>
+        {% if not b.applicant_student_id %}
+        <label>領取人姓名<input name="applicant_name" maxlength="50" required></label>
+        <p class="bk-hint">這筆是舊資料沒有登記申請人，借出時會一併登記。</p>
+        {% else %}
+        <p class="bk-hint">學號要跟申請人 {{ b.applicant_student_id }} 相同才能借出。</p>
+        {% endif %}
+        <div class="bk-act-row"><button class="ui-btn ui-btn-sm ui-btn-primary" type="submit">核對並借出</button></div>
+      </form>
+      </dialog>
+      {% elif b.stage in ('out', 'overdue') %}
+      <div class="bk-act-bar">
+        <button class="ui-btn ui-btn-sm ui-btn-primary" type="button" data-open="dlg{{ b.id }}">核對並歸還</button>
+      </div>
+      <dialog class="bk-dlg" id="dlg{{ b.id }}" aria-label="核對學號並歸還">
+        <div class="bk-dlg-head"><h3>核對學號並歸還<small>#{{ b.id }}・{{ b.room_code }}・{{ b.booking_date.strftime('%m/%d') }} {{ b.start_time.strftime('%H:%M') }}–{{ b.end_time.strftime('%H:%M') }}</small></h3>
+          <button type="button" class="bk-dlg-close" data-close aria-label="關閉">×</button></div>
+      <form class="bk-act bk-dlg-form" action="/booking/admin/return" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="booking_id" value="{{ b.id }}">
+        <label>歸還人學號（看學生證輸入）
+          <input name="student_id" maxlength="20" required autocomplete="off" placeholder="{{ '要跟借用人 ' ~ b.applicant_student_id ~ ' 相同' if b.applicant_student_id else '例如 112213001' }}">
+        </label>
+        {% if not b.applicant_student_id %}<p class="bk-hint">這筆借出時還沒有登記學號，無法比對，這次會記錄歸還人的學號。</p>{% endif %}
+        {% if not b.item_list %}<p class="bk-hint">這筆沒有借用物品，核對學號後即可歸還。</p>{% endif %}
+        {% if b.item_list %}
+        <div class="bk-item-check">
+          <span></span><span class="h">損壞</span><span class="h">遺失</span>
+          {% for i in b.item_list %}
+          <span>{{ i.name }} × {{ i.quantity }}</span>
+          <input type="number" name="damaged_{{ i.id }}" min="0" max="{{ i.quantity }}" value="0" aria-label="{{ i.name }} 損壞數量">
+          <input type="number" name="lost_{{ i.id }}" min="0" max="{{ i.quantity }}" value="0" aria-label="{{ i.name }} 遺失數量">
+          {% endfor %}
+        </div>
+        <textarea name="damage_note" rows="2" maxlength="1000" placeholder="損壞說明（有損壞或遺失時填寫）"></textarea>
+        {% endif %}
+        <div class="bk-act-row"><button class="ui-btn ui-btn-sm ui-btn-primary" type="submit">核對並歸還</button></div>
+      </form>
+      </dialog>
+      {% elif damage_pending %}
+      <form class="bk-act-bar" action="/booking/admin/damage" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="booking_id" value="{{ b.id }}">
+        <div class="bk-act-row">
+          <button class="ui-btn ui-btn-sm ui-btn-primary" type="submit" name="result" value="compensated">已賠償</button>
+          <button class="ui-btn ui-btn-sm" type="submit" name="result" value="repaired">已修好</button>
+        </div>
+      </form>
+      {% endif %}
+    </article>
+{% endmacro %}
+
 {% block content %}
-<div class="ag-page ag-admin">
+<div class="ag-page ag-admin bk-adm">
   <header class="page-admin-head">
     <p class="page-admin-label">管理員</p>
     <h1 class="page-admin-title">預約管理</h1>
   </header>
-  <section class="ag-section ag-admin-section">
-    {% if bookings %}
-    <div class="ag-table-scroll"><table class="ag-data-table ag-admin-table">
-      <thead><tr><th>編號</th><th>申請人</th><th>教室</th><th>借用物品</th><th>日期與時間</th><th>審核</th><th>借還</th><th>審核意見</th><th>操作</th></tr></thead>
-      <tbody>
-      {% for booking in bookings %}
-        <tr>
-          <td class="ag-mono">#{{ booking.id }}</td>
-          <td>{{ booking.username }}</td>
-          <td><strong>{{ booking.room_code }}</strong><span class="ag-cell-sub">{{ booking.room_name }}</span></td>
-          <td class="ag-admin-items-cell">
-            {% if booking.items_summary %}
-              {% for item in booking.items_summary.split('、') %}
-              <span class="ag-admin-item-entry">{{ item.strip() }}</span>
-              {% endfor %}
-            {% else %}
-              <span class="ag-cell-muted">無</span>
-            {% endif %}
-          </td>
-          <td><strong class="ag-mono">{{ booking.booking_date }} {{ ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'][booking.booking_date.weekday()] }}</strong><span class="ag-cell-sub ag-mono">{{ booking.start_time.strftime('%H:%M') }} – {{ booking.end_time.strftime('%H:%M') }}</span></td>
-          <td>
-            {% if booking.is_expired %}<span class="ag-status bk-status-expired">已逾期</span>
-            {% elif booking.status == 'pending' %}<span class="ag-status ag-status-pending">待審核</span>
-            {% elif booking.status == 'approved' %}<span class="ag-status ag-status-approved">已核准</span>
-            {% elif booking.status == 'rejected' %}<span class="ag-status ag-status-rejected">已退件</span>
-            {% elif booking.status == 'cancelled' %}<span class="ag-status bk-status-cancelled">已取消</span>{% endif %}
-            {% if booking.course_conflict and not booking.is_expired and booking.status in ('pending', 'approved') %}<span class="ag-status ag-status-rejected">撞課</span><span class="ag-cell-sub">{{ booking.course_conflict }}</span>{% endif %}
-          </td>
-          <td>
-            {% if booking.returned_at %}<span class="ag-status ag-status-returned">已歸還</span><span class="ag-cell-sub ag-mono">{{ booking.returned_at.strftime('%Y-%m-%d %H:%M') }}</span>
-            {% elif booking.checked_out_at %}<span class="ag-status ag-status-issued">已借出</span><span class="ag-cell-sub ag-mono">{{ booking.checked_out_at.strftime('%Y-%m-%d %H:%M') }}</span>
-            {% else %}<span class="ag-cell-muted">尚未借出</span>{% endif %}
-          </td>
-          <td class="ag-comment">{{ booking.review_comment or '—' }}</td>
-          <td class="ag-action-cell">
-            {% if booking.is_expired %}<span class="ag-cell-muted">已逾期，不可核准</span>
-            {% elif booking.status == 'pending' %}
-            <form action="/booking/admin/review" method="post" data-admin-confirm="review" data-booking-id="{{ booking.id }}" data-booking-user="{{ booking.username }}" data-booking-room="{{ booking.room_code }} — {{ booking.room_name }}" data-booking-datetime="{{ booking.booking_date }}　{{ booking.start_time.strftime('%H:%M') }}–{{ booking.end_time.strftime('%H:%M') }}" data-booking-items="{{ booking.items_summary or '無' }}">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <input type="hidden" name="booking_id" value="{{ booking.id }}">
-              <textarea name="review_comment" rows="2" maxlength="1000" placeholder="填寫審核意見（選填）" aria-label="第 {{ booking.id }} 筆預約審核意見"></textarea>
-              <div class="ag-action-buttons">{% if not booking.course_conflict %}<button class="ag-btn ag-btn-dark ag-btn-small" type="submit" name="action" value="approved">核准</button>{% endif %}<button class="ag-btn ag-btn-light ag-btn-small" type="submit" name="action" value="rejected">退件</button></div>
-            </form>
-            {% elif booking.status == 'approved' %}
-              {% if not booking.checked_out_at %}
-              <form action="/booking/admin/checkout" method="post" data-admin-confirm="checkout" data-booking-id="{{ booking.id }}" data-booking-user="{{ booking.username }}" data-booking-room="{{ booking.room_code }} — {{ booking.room_name }}" data-booking-datetime="{{ booking.booking_date }}　{{ booking.start_time.strftime('%H:%M') }}–{{ booking.end_time.strftime('%H:%M') }}" data-booking-items="{{ booking.items_summary or '無' }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="booking_id" value="{{ booking.id }}"><button class="ag-btn ag-btn-dark ag-btn-small" type="submit">確認借出</button>
-              </form>
-              {% elif not booking.returned_at %}
-              <form action="/booking/admin/return" method="post" data-admin-confirm="return" data-booking-id="{{ booking.id }}" data-booking-user="{{ booking.username }}" data-booking-room="{{ booking.room_code }} — {{ booking.room_name }}" data-booking-datetime="{{ booking.booking_date }}　{{ booking.start_time.strftime('%H:%M') }}–{{ booking.end_time.strftime('%H:%M') }}" data-booking-items="{{ booking.items_summary or '無' }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="booking_id" value="{{ booking.id }}"><button class="ag-btn ag-btn-dark ag-btn-small" type="submit">確認歸還</button>
-              </form>
-              {% else %}<span class="ag-cell-muted">已完成歸還</span>{% endif %}
-            {% elif booking.status == 'cancelled' %}<span class="ag-cell-muted">申請人已取消</span>
-            {% else %}<span class="ag-cell-muted">已退件</span>{% endif %}
-          </td>
-        </tr>
-      {% endfor %}
-      </tbody></table></div>
-    {% else %}<div class="ag-empty-records">目前尚無預約申請紀錄。</div>{% endif %}
-  </section>
-  <!-- 預約審核、借出、歸還共用確認視窗；不使用瀏覽器原生 confirm() -->
-  <dialog id="adminBookingConfirm" class="ag-admin-confirm-dialog" aria-labelledby="adminBookingTitle" aria-describedby="adminBookingDescription">
-    <div class="ag-admin-confirm-inner">
-      <div class="ag-admin-confirm-top">
-        <span class="ag-admin-confirm-eyebrow">BOOKING / CONFIRMATION</span>
-        <button type="button" class="ag-admin-confirm-x" data-admin-cancel aria-label="關閉確認視窗">×</button>
+
+  <div class="bk-top-actions">
+    <a class="ui-btn" href="/booking/">← 返回預約頁面</a>
+  </div>
+
+  {% if flash %}<div class="bk-flash {{ 'ok' if flash.ok else 'err' }}" role="status">{{ flash.text }}</div>{% endif %}
+
+  {# 需要處理的事：點一下只看那些預約，再點一次顯示全部 #}
+  <h2 class="bk-bar-title">待處理</h2>
+  <div class="bk-stats">
+    {% for key, label, hint, unit in [
+      ('pending', '待審核', '等你核准或退件', '筆'),
+      ('today', '今天要借出', '申請人今天會來領取', '筆'),
+      ('out', '借出中', '還沒歸還', '筆'),
+      ('overdue', '逾期未還', '已過使用時間仍未歸還', '筆'),
+      ('damage', '損壞待處理', '等待賠償或維修', '筆')] %}
+    <a class="bk-stat c-{{ key }}{% if tab == key %} is-active{% elif counts[key] == 0 %} is-zero{% endif %}"
+       href="/booking/admin{% if tab != key %}?tab={{ key }}{% endif %}">
+      <span>{{ label }}</span>
+      <strong>{{ counts[key] }}<small>{{ unit }}</small></strong>
+    </a>
+    {% endfor %}
+  </div>
+
+  {# 物品庫存：總數 = 借出中 + 損壞遺失待處理 + 現在可借 #}
+  <h2 class="bk-bar-title">物品庫存</h2>
+  <div class="bk-inv">
+    {% for item in inventory %}
+    {% set total = item.total_quantity %}
+    <div class="bk-inv-card">
+      <h3>{{ item.name }} <strong>{{ item.available }}<small>/ {{ total }} 可借</small></strong></h3>
+      <div class="bk-inv-bar" aria-hidden="true">
+        <i class="i-out" style="width: {{ (item.out_now / total * 100) | round(2) }}%"></i>
+        <i class="i-bad" style="width: {{ (item.unusable / total * 100) | round(2) }}%"></i>
+        <i class="i-ok" style="width: {{ (item.available / total * 100) | round(2) }}%"></i>
       </div>
-      <div id="adminBookingIcon" class="ag-admin-confirm-symbol" aria-hidden="true">✓</div>
-      <h2 id="adminBookingTitle">確認這筆操作？</h2>
-      <p id="adminBookingDescription" class="ag-admin-confirm-message"></p>
-      <div class="ag-admin-confirm-info" aria-label="預約資料">
-        <div><span>申請編號</span><strong id="adminBookingId"></strong></div>
-        <div><span>申請人</span><strong id="adminBookingUser"></strong></div>
-        <div><span>教室</span><strong id="adminBookingRoom"></strong></div>
-        <div><span>日期與時間</span><strong id="adminBookingDatetime"></strong></div>
-        <div><span>借用物品</span><strong id="adminBookingItems"></strong></div>
-      </div>
-      <div id="adminBookingHint" class="ag-admin-confirm-hint"></div>
-      <div class="ag-admin-confirm-actions">
-        <button type="button" class="ag-admin-confirm-secondary" data-admin-cancel>返回檢查</button>
-        <button type="button" id="adminBookingApply" class="ag-admin-confirm-primary">確認操作</button>
-      </div>
+      <ul class="bk-inv-legend">
+        <li>借出中 <b>{{ item.out_now }}</b>{% if item.overdue %}（逾期 <b class="bk-od">{{ item.overdue }}</b>）{% endif %}</li>
+        <li>損壞／遺失 <b>{{ item.unusable }}</b></li>
+        <li>可借 <b>{{ item.available }}</b></li>
+      </ul>
     </div>
-  </dialog>
+    {% else %}
+    <p class="bk-done-note">目前沒有可借用物品。</p>
+    {% endfor %}
+  </div>
+
+  <h2 class="bk-bar-title">預約清單</h2>
+  <div class="bk-tabs">
+    <a class="bk-chip{% if not tab %} is-active{% endif %}" href="/booking/admin">全部 {{ total }}</a>
+    <a class="bk-chip{% if tab == 'done' %} is-active{% endif %}" href="/booking/admin?tab=done">已結束</a>
+  </div>
+
+  {% set active = bookings | selectattr('needs_action') | list %}
+  {% set finished = bookings | rejectattr('needs_action') | list %}
+  {% if active %}
+  {% if tab != 'done' %}<h3 class="bk-group">待處理 <small>{{ active | length }} 筆</small></h3>{% endif %}
+  <div class="bk-list">{% for b in active %}{{ booking_card(b) }}{% endfor %}</div>
+  {% endif %}
+  {% if finished %}
+  <h3 class="bk-group">{% if tab == 'done' or not tab %}已結束{% else %}其他{% endif %} <small>{{ finished | length }} 筆</small></h3>
+  <div class="bk-list">{% for b in finished %}{{ booking_card(b) }}{% endfor %}</div>
+  {% endif %}
+  {% if not bookings %}<p class="bk-done-note">{% if tab %}這個分類目前沒有預約。{% else %}目前沒有預約。{% endif %}</p>{% endif %}
 </div>
 <script>
-(() => {
-  const dialog = document.getElementById('adminBookingConfirm');
-  if (!dialog) return;
-  const title = document.getElementById('adminBookingTitle');
-  const description = document.getElementById('adminBookingDescription');
-  const icon = document.getElementById('adminBookingIcon');
-  const hint = document.getElementById('adminBookingHint');
-  const confirmButton = document.getElementById('adminBookingApply');
-  const modes = {
-    approved: {title:'核准這筆預約？', description:'確認後這筆申請將變成「已核准」，供後續借出作業使用。', hint:'請先確認教室、時間，以及需要填寫的審核意見。', button:'確認核准', icon:'✓', danger:false},
-    rejected: {title:'確定要退件嗎？', description:'這筆申請將變成「已退件」，申請人需重新提出預約。', hint:'退件前請確認原因；若有需要，可以在表格中填寫審核意見。', button:'確認退件', icon:'!', danger:true},
-    checkout: {title:'確認已經借出了嗎？', description:'此操作會將這筆預約標記為「已借出」。', hint:'請先確認現場確實已完成借出。', button:'確認借出', icon:'↗', danger:false},
-    return: {title:'確認物品已歸還？', description:'此操作會記錄這筆預約的歸還狀態。', hint:'請先核對借出的物品均已歸還，再完成登記。', button:'確認歸還', icon:'✓', danger:false}
-  };
-  const withWeekday = value => {
-    const match = (value || '').match(/\d{4}-\d{2}-\d{2}/);
-    if (!match) return value || '';
-    const [year, month, day] = match[0].split('-').map(Number);
-    const weekdays = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
-    const weekday = weekdays[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
-    return value.replace(match[0], match[0] + ' ' + weekday);
-  };
-  let pending = null;
-  let approvedForm = null;
-  document.querySelectorAll('.ag-admin form[data-admin-confirm]').forEach(form => {
-    form.addEventListener('submit', event => {
-      if (approvedForm === form) {
-        approvedForm = null;
-        return; // 原生表單送出：保留 review 的 action=approved/rejected 與 csrf_token
-      }
-      event.preventDefault();
-      const submitter = event.submitter || form.querySelector('button[type="submit"]');
-      const modeName = form.dataset.adminConfirm === 'review' ? submitter?.value : form.dataset.adminConfirm;
-      const mode = modes[modeName];
-      if (!mode || !submitter) return;
-      pending = {form, submitter};
-      title.textContent = mode.title;
-      description.textContent = mode.description;
-      hint.textContent = mode.hint;
-      icon.textContent = mode.icon;
-      confirmButton.textContent = mode.button;
-      dialog.classList.toggle('is-danger', mode.danger);
-      document.getElementById('adminBookingId').textContent = '#' + form.dataset.bookingId;
-      document.getElementById('adminBookingUser').textContent = form.dataset.bookingUser;
-      document.getElementById('adminBookingRoom').textContent = form.dataset.bookingRoom;
-      document.getElementById('adminBookingDatetime').textContent = withWeekday(form.dataset.bookingDatetime);
-      document.getElementById('adminBookingItems').textContent = form.dataset.bookingItems || '無';
-      dialog.showModal();
-    });
-  });
-  dialog.querySelectorAll('[data-admin-cancel]').forEach(button => button.addEventListener('click', () => dialog.close()));
-  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
-  dialog.addEventListener('close', () => { pending = null; });
-  confirmButton.addEventListener('click', () => {
-    if (!pending) return;
-    const {form, submitter} = pending;
-    pending = null;
-    dialog.close();
-    approvedForm = form;
-    form.requestSubmit(submitter); // 使用原來按鈕的名稱與值；讓原本的後端與 CSRF 驗證照常執行
-    approvedForm = null; // 若瀏覽器驗證阻止送出，下次仍須再次確認
-  });
-})();
+// 卡片上的按鈕打開對應的表單視窗
+document.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => {
+  const dlg = document.getElementById(btn.dataset.open);
+  dlg.showModal();
+  const first = dlg.querySelector('input:not([type=hidden]), textarea');
+  if (first) first.focus();
+}));
+document.querySelectorAll('.bk-dlg').forEach(dlg => {
+  dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });  // 點視窗外面關閉
+});
 </script>
 {% endblock %}

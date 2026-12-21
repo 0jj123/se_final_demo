@@ -276,6 +276,11 @@
         <div class="ag-reserve-block bk-when-block">
           <span class="ag-overline">DATE & TIME</span>
           <input type="hidden" id="booking_room" value="{{ selected_room.code }} - {{ selected_room.name }}">
+          <div class="ag-time-row">
+            <div class="ag-field"><label for="applicant_student_id">申請人學號 <span class="ag-required">*</span></label><input id="applicant_student_id" name="applicant_student_id" value="{{ last_applicant.applicant_student_id or '' }}" maxlength="20" pattern="[A-Za-z0-9]{4,20}" title="4～20 個英文字母或數字" autocomplete="off" required></div>
+            <div class="ag-field"><label for="applicant_name">申請人姓名 <span class="ag-required">*</span></label><input id="applicant_name" name="applicant_name" value="{{ last_applicant.applicant_name or '' }}" maxlength="50" required></div>
+          </div>
+          <p class="bk-key-note" style="margin-top:-4px">領取與歸還時，管理員會核對學生證上的學號，只能由申請人本人辦理。</p>
           <div class="ag-field"><label for="booking_date">預約日期 <span class="ag-required">*</span></label><input type="date" id="booking_date" name="booking_date" value="{{ week_date }}" min="{{ today }}" required></div>
           <div class="ag-time-row">
             <div class="ag-field"><label for="start_time">開始時間 <span class="ag-required">*</span></label><input type="time" id="start_time" name="start_time" required></div>
@@ -340,6 +345,7 @@
         </div>
         <p class="bk-confirm-desc" id="booking-confirm-desc">送出前再確認一次，避免預約到錯誤的教室或時段。</p>
         <div class="bk-confirm-list">
+          <div class="bk-confirm-row"><span>申請人</span><strong id="bk-confirm-applicant"></strong></div>
           <div class="bk-confirm-row"><span>預約教室</span><strong id="bk-confirm-room"></strong></div>
           <div class="bk-confirm-row"><span>預約日期</span><strong id="bk-confirm-date"></strong></div>
           <div class="bk-confirm-row"><span>使用時間</span><strong id="bk-confirm-time"></strong></div>
@@ -586,6 +592,7 @@
         if (!dialog || !approve || !cancel || !close) return Promise.resolve(false);
 
         const value = name => form.elements[name] ? form.elements[name].value : '';
+        document.getElementById('bk-confirm-applicant').textContent = `${value('applicant_name')}（${value('applicant_student_id').toUpperCase()}）`;
         document.getElementById('bk-confirm-room').textContent = document.getElementById('booking_room').value;
         document.getElementById('bk-confirm-date').textContent = fullDateLabel(value('booking_date'));
         document.getElementById('bk-confirm-time').textContent = `${value('start_time')} – ${value('end_time')}`;
