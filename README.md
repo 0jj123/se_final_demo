@@ -4,6 +4,16 @@
 
 ---
 
+## 👤 組員分工
+
+| 組員 | 學號 | 負責項目 | 主要工作內容 |
+|---|---|---|---|
+| | | | |
+| | | | |
+| | | | |
+
+---
+
 ## 📋 分工
 
 | 模組 | 負責人 | 你的分支名稱 | 你只改這些檔案 |
@@ -29,87 +39,81 @@
 
 ---
 
-## 🚀 第一次開始（新組員照順序做）
+## 🚀 安裝與執行（從零開始，照順序做）
 
-### 步驟 1：安裝需要的工具
+> 這一段假設電腦上**什麼都沒裝**（沒有 PostgreSQL、Python、uv）。助教測試、新組員第一次執行都照這裡做。
+> 資料庫是**本機 PostgreSQL**，不需要雲端資料庫，也不需要另外提供 `.env`（步驟 4 用範本自己建）。
 
-| 工具 | 用途 | 🪟 Windows 安裝 | 🍎 Mac 安裝 |
-|---|---|---|---|
-| **PostgreSQL** | 資料庫 | 到 https://www.postgresql.org/download/windows/ 下載安裝檔，一直按 Next | `brew install postgresql@16` 再 `brew services start postgresql@16` |
-| **Git** | 版本控制 | 到 https://git-scm.com/download/win 下載安裝，一直按 Next | `xcode-select --install` |
-| **uv** | 執行 Python | 在 PowerShell 打下面那行 ⬇️ | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+### 步驟 1：安裝 PostgreSQL（資料庫）
 
-🪟 Windows 安裝 uv：
+| 電腦 | 安裝方式 |
+|---|---|
+| 🪟 Windows | 到 https://www.postgresql.org/download/windows/ → **Download the installer**（EDB）→ 下載 16 或 17 版 → 一直按 Next |
+| 🍎 Mac（建議） | 到 https://www.postgresql.org/download/macosx/ → **Download the installer**（EDB）→ 安裝方式同 Windows |
+
+> ⚠️ 安裝時會要你設定 **postgres 帳號的密碼**，一定要記下來，步驟 4 會用到。
+> ⚠️ Port 用預設的 `5432`，不要改。最後問要不要開 Stack Builder，取消勾選即可。
+
+**另一種 Mac 安裝方式**（已經有 Homebrew 的人）：
+```bash
+brew install postgresql@16
+```
+```bash
+brew services start postgresql@16
+```
+> 用 Homebrew 裝的帳號是**你的 Mac 使用者名稱、沒有密碼**，步驟 4 的網址要改成 `postgresql://你的Mac使用者名稱@localhost:5432/se_final`。
+
+✅ 確認：
+- 🪟 Windows：開始選單搜尋得到 **pgAdmin 4**，「服務」裡有 `postgresql-x64-版本` 在執行
+- 🍎 Mac：EDB 版搜尋得到 **pgAdmin 4**；Homebrew 版 `brew services list` 顯示 `started`
+
+---
+
+### 步驟 2：安裝 uv（執行 Python 用）
+
+uv 會**自動下載需要的 Python 版本和套件**，所以不用另外安裝 Python。
+
+🪟 Windows（PowerShell）：
 ```powershell
 powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
-
-> ⚠️ **Windows 裝 PostgreSQL 時會要你設定密碼，一定要記下來！** 步驟 5 會用到。Port 用預設的 `5432` 不要改。
->
-> ⚠️ 全部裝完後，**關掉 VS Code / 終端機再重開**，新指令才會生效。
-
-**確認安裝成功**：依序打這兩行，都要顯示版本號：
+🍎 Mac（終端機）：
 ```bash
-git --version
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
+
+> ⚠️ 裝完**關掉終端機（或 VS Code）再重開**，新指令才會生效。
+
+✅ 確認：
 ```bash
 uv --version
 ```
+有顯示版本號就成功。
 
-PostgreSQL 確認方式：
-- 🪟 Windows：開始選單搜尋得到 **pgAdmin 4** 就代表有裝
-- 🍎 Mac：`psql --version` 有顯示版本號
+> 💡 不想裝 uv 的話，見下方「[不用 uv 的執行方式](#不用-uv-的執行方式)」。
 
 ---
 
-### 步驟 2：設定 git 的名字（只需做一次）
+### 步驟 3：取得專案並進入資料夾
 
-commit 時會用這個名字記錄是誰寫的，**請用自己的 GitHub 帳號和信箱**：
+擇一：
+- **有 Git**：
+  ```bash
+  git clone https://github.com/0jj123/se_final_demo.git
+  ```
+- **沒有 Git**：GitHub 頁面點綠色 **Code → Download ZIP**（或使用繳交的壓縮檔），解壓縮
 
+接著進入專案資料夾（之後**所有指令都在這個資料夾裡執行**）：
 ```bash
-git config --global user.name "你的GitHub帳號"
+cd se_final_demo
 ```
-```bash
-git config --global user.email "你的GitHub信箱"
-```
+> 🪟 Windows 也可以在檔案總管打開資料夾 → 空白處按右鍵 →「在終端機中開啟」。
+
+✅ 確認：資料夾裡看得到 `main.py`、`schema.sql`、`seed_demo.sql`、`requirements.txt`
 
 ---
 
-### 步驟 3：接受 repo 邀請
-
-到你的**信箱**找 GitHub 寄來的邀請信，點 **Accept invitation**。
-
-> 沒收到的話，請 repo 擁有者到 Settings → Collaborators 加你。
-
----
-
-### 步驟 4：把專案下載到電腦
-
-1. 移動到你想放專案的資料夾（例如「文件」）：
-   ```bash
-   cd ~/Documents
-   ```
-2. 下載專案：
-   ```bash
-   git clone https://github.com/0jj123/se_final_demo.git
-   ```
-   > 🔑 如果跳出 GitHub 登入視窗，選 **Sign in with your browser**，在瀏覽器登入並按授權即可。只需登入一次，之後會記住。
-3. 進入專案資料夾：
-   ```bash
-   cd se_final_demo
-   ```
-4. 用 VS Code 打開這個資料夾（之後都在 VS Code 的終端機打指令）：
-   ```bash
-   code .
-   ```
-
-✅ 成功：VS Code 左邊看得到 `main.py`、`README.md`、`routes` 等檔案
-
-> 📌 **之後所有指令都要在 `se_final_demo` 資料夾裡執行。**VS Code 打開這個資料夾後，新開的終端機就會自動在這裡。
-
----
-
-### 步驟 5：建立自己的設定檔 `.env`
+### 步驟 4：建立設定檔 `.env`
 
 1. 複製範本：
 
@@ -121,45 +125,60 @@ git config --global user.email "你的GitHub信箱"
    ```bash
    cp .env.example .env
    ```
-
-2. 在 VS Code 左邊檔案列表點開 `.env`
-
-3. 把 `你的密碼` 改成**步驟 1 安裝 PostgreSQL 時設定的密碼**，`Ctrl+S` / `Cmd+S` 存檔
+2. 用記事本或 VS Code 打開 `.env`，把 `你的密碼` 改成**步驟 1 設定的 postgres 密碼**，存檔。
 
 改完應該長這樣（假設密碼是 `abc123`）：
 ```
 DATABASE_URL=postgresql://postgres:abc123@localhost:5432/se_final
 SECRET_KEY=change-me
+DEMO_ACCOUNTS=true
 ```
 
 > ⚠️ 密碼裡如果有 `@`，要改寫成 `%40`。例如密碼 `abc@123` → 寫成 `abc%40123`
->
-> ⚠️ 檔名必須是 `.env`，不能是 `.env.txt`（不要用記事本另存新檔）
+> ⚠️ 檔名必須是 `.env`，不能是 `.env.txt`（Windows 記事本存檔時「存檔類型」選「所有檔案」）
+> 🔒 `.env` 有密碼，已列在 `.gitignore`，不會上傳到 GitHub。
 
 ---
 
-### 步驟 6：建立資料庫
+### 步驟 5：建立資料庫、資料表與測試資料
 
-打這一行就會自動**建立資料庫 + 匯入所有資料表**：
+打這一行，會**自動建立資料庫 `se_final` → 匯入 `schema.sql` → 匯入 `seed_demo.sql`**：
 ```bash
-uv run --with-requirements requirements.txt python init_db.py
+uv run --with-requirements requirements.txt python init_db.py --demo
 ```
 
-> 第一次執行會下載套件，要等一下。
+> 第一次執行會下載 Python 和套件，要等一下。不加 `--demo` 只會建資料表與教室，不會有課程和預約。
 
 ✅ 成功：
 ```
 ✅ 已建立資料庫 se_final
-✅ 已匯入 schema.sql，目前的資料表： rooms, users
+✅ 已匯入 schema.sql，目前的資料表： booking_items, bookings, course_schedules, courses, items, rooms, users
+✅ 已匯入 seed_demo.sql，目前有 7 門課程、9 筆預約
 ```
 
-❌ `密碼錯誤` → 回步驟 5 檢查 `.env` 的密碼
-
+❌ `密碼錯誤` → 回步驟 4 檢查 `.env` 的密碼
 ❌ `連不上 PostgreSQL` → PostgreSQL 沒安裝或沒啟動，回步驟 1
+
+#### SQL 檔案與執行順序
+
+| 順序 | 檔案 | 內容 |
+|---|---|---|
+| 1 | `schema.sql` | 建立所有資料表（users、rooms、bookings、items、booking_items、courses、course_schedules），匯入 34 間管院教室、可借物品、平面圖位置、教室設備 |
+| 2 | `seed_demo.sql` | 測試資料：5 個帳號、7 門課程（含 3 組衝突）、9 筆各種狀態的預約；日期以**匯入當天**計算 |
+
+- 兩個檔案都可以**重複執行**，不會重複新增資料，也不會覆蓋網站上改過的資料。
+- `migrations/` 是開發時的舊檔，內容已經包含在 `schema.sql`，**不用另外執行**。
+- 想用 psql 或 pgAdmin 手動匯入的話，先建立資料庫 `se_final`，再依序執行：
+  ```bash
+  psql -U postgres -d se_final -f schema.sql
+  ```
+  ```bash
+  psql -U postgres -d se_final -f seed_demo.sql
+  ```
 
 ---
 
-### 步驟 7：啟動網站確認能跑
+### 步驟 6：啟動網站
 
 1. 啟動：
    ```bash
@@ -167,25 +186,137 @@ uv run --with-requirements requirements.txt python init_db.py
    ```
 2. 等到出現 `Application startup complete`
 3. 打開瀏覽器，前往 👉 http://127.0.0.1:8000
-4. 確認上方導覽列「首頁、空間查詢、預約借用、排課」都點得開
-5. 點右上角「登入」，登入頁下方有 **Demo 測試帳號**表格，點一下就會自動填入帳密：
-
-   | 身分 | 帳號 | 密碼 |
-   |---|---|---|
-   | 管理員 | `admin` | `admin123` |
-   | 老師 | `teacher1` | `teacher1123` |
-   | 老師 | `teacher2` | `teacher2123` |
-   | 一般使用者 | `user1` | `user1123` |
-
-   > 這些帳號是**第一次啟動網站時自動建立**的（終端機會顯示 `✅ 已建立 demo 帳號`），已經存在的同名帳號不會被覆蓋。帳密清單在 `demo_accounts.py`。
-   > 想另外建一個自己的管理員：`uv run --with-requirements requirements.txt python create_admin.py`
-6. 回到終端機按 `Ctrl + C` 關閉網站
+4. 要關閉網站：回到終端機按 `Ctrl + C`
 
 > 🪟 Windows 第一次啟動如果跳出防火牆視窗，按「允許」。
 
 ---
 
-### 步驟 8：建立你自己的分支
+### 步驟 7：用測試帳號登入
+
+點右上角「登入」，登入頁下方有 **Demo 測試帳號**表格，點一下就會自動填入帳密。
+
+| 身分 | 帳號 | 密碼 | 可以測試的功能 |
+|---|---|---|---|
+| 管理員 | `admin` | `admin123` | 帳號審核、教室管理、預約審核與借還、全部課程、排課週日曆、排課衝突 |
+| 老師 | `teacher1` | `teacher1123` | 排課（軟體工程、資料庫系統、資訊管理導論）、預約教室 |
+| 老師 | `teacher2` | `teacher2123` | 排課（管理學、統計學、經濟學）；只能改自己的課 |
+| 一般使用者（學生） | `user1` | `user1123` | 空間查詢、預約借用、我的借用紀錄（已有 9 筆紀錄） |
+| 待審核帳號 | `newuser` | `newuser123` | 還不能登入；用 `admin` 到「帳號審核」核准後才能登入 |
+
+> - `admin`、`teacher1`、`teacher2`、`user1` 啟動網站時也會自動建立（`demo_accounts.py`），已存在的不會被覆蓋。`newuser` 只在 `seed_demo.sql` 裡。
+> - 這些都是公開的測試密碼，只能用在本機。不想自動建立時，在 `.env` 設 `DEMO_ACCOUNTS=false`。
+> - 想另外建一個管理員：`uv run --with-requirements requirements.txt python create_admin.py`
+> - 想同時用兩個身分（例如老師和管理員）：一個用一般視窗、一個用無痕視窗。
+
+#### 測試資料內容（`seed_demo.sql`）
+
+**排課**（從匯入當週起 16 週）
+
+| 課程 | 老師 | 時間 | 教室 | 用來測試 |
+|---|---|---|---|---|
+| 軟體工程 | teacher1 | 週一 09:00–12:00 | 管203 | — |
+| 經濟學 | teacher2 | 週一 10:00–12:00 | 管203 | **教室衝突**（和軟體工程同教室） |
+| 資料庫系統 | teacher1 | 週三 13:00–16:00 | 管204 | — |
+| 資訊管理導論 | teacher1 | 週三 14:00–16:00 | 管206 | **老師衝突**（和資料庫系統同老師） |
+| 管理學 | teacher2 | 週二 10:00–12:00 | 管305 | **撞到已核准預約**（下週二） |
+| 統計學 | teacher2 | 週四 14:00–17:00（隔週） | 管203 | 隔週上課 |
+| 專題討論 | 未指派 | 週五 09:00–11:00 | 管212 | 管理員指派老師 |
+
+**預約**（申請人 user1／王小明，學號 `111213001`）
+
+| 狀態 | 日期 | 教室 | 用來測試 |
+|---|---|---|---|
+| 待審核 | 3 天後 | 管312 | 管理員核准／退件 |
+| 已核准、待領取 | 5 天後 | 管316 | — |
+| 今天要借出 | 今天 | 管320 | 核對學號並借出（輸入 `111213001`） |
+| 逾期未還 | 昨天 | 管328 | 核對學號並歸還、填損壞 |
+| 已歸還 | 3 天前 | 管329 | 借用紀錄查詢 |
+| 損壞待處理 | 2 天前 | 管331 | 標記「已賠償」或「已修好」 |
+| 退件 | 下週一 | 管203 | 退件意見 |
+| 已取消 | 6 天後 | 管210 | — |
+| 已核准 | 下週二 | 管305 | 和「管理學」衝突 |
+
+---
+
+### 不用 uv 的執行方式
+
+需要先安裝 **Python 3.11 以上**（https://www.python.org/downloads/ ，🪟 Windows 安裝時要勾選 **Add python.exe to PATH**）。完成步驟 1、3、4 後：
+
+🪟 Windows：
+```powershell
+py -m venv .venv
+```
+```powershell
+.venv\Scripts\activate
+```
+🍎 Mac：
+```bash
+python3 -m venv .venv
+```
+```bash
+source .venv/bin/activate
+```
+
+兩邊接著都一樣：
+```bash
+pip install -r requirements.txt
+```
+```bash
+python init_db.py --demo
+```
+```bash
+fastapi dev main.py
+```
+
+> 🪟 PowerShell 如果顯示「已停用指令碼執行」，先執行 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`，再重新啟用虛擬環境。
+
+---
+
+## 👥 組員開發設定（第一次加入專案時做）
+
+> 先完成上面的「安裝與執行」，再做這一段。
+
+### 1. 安裝 Git
+
+| 電腦 | 安裝方式 |
+|---|---|
+| 🪟 Windows | 到 https://git-scm.com/download/win 下載安裝，一直按 Next |
+| 🍎 Mac | `xcode-select --install` |
+
+✅ 確認：`git --version` 有顯示版本號
+
+### 2. 設定 git 的名字（只需做一次）
+
+commit 時會用這個名字記錄是誰寫的，**請用自己的 GitHub 帳號和信箱**：
+
+```bash
+git config --global user.name "你的GitHub帳號"
+```
+```bash
+git config --global user.email "你的GitHub信箱"
+```
+
+### 3. 接受 repo 邀請
+
+到你的**信箱**找 GitHub 寄來的邀請信，點 **Accept invitation**。
+
+> 沒收到的話，請 repo 擁有者到 Settings → Collaborators 加你。
+
+### 4. 用 git clone 下載專案
+
+步驟 3 如果是下載 ZIP，要改用 `git clone` 才能上傳程式：
+```bash
+git clone https://github.com/0jj123/se_final_demo.git
+```
+> 🔑 如果跳出 GitHub 登入視窗，選 **Sign in with your browser**，在瀏覽器登入並按授權即可。只需登入一次，之後會記住。
+
+用 VS Code 打開這個資料夾（之後都在 VS Code 的終端機打指令）：
+```bash
+code se_final_demo
+```
+
+### 5. 建立你自己的分支
 
 > 分支 = 你自己的工作區，在裡面改東西不會影響別人。
 
@@ -323,8 +454,13 @@ uv run --with-requirements requirements.txt python init_db.py
 se_final_demo/
 ├── main.py            ← 把各模組接起來（共用，盡量不改）
 ├── db.py              ← 連資料庫（共用）
-├── init_db.py         ← 建資料庫 + 匯入資料表（步驟 6 用）
-├── schema.sql         ← 所有資料表（共用，各自在自己模組的區塊加表）
+├── init_db.py         ← 建資料庫 + 匯入資料表（步驟 5 用；加 --demo 匯入測試資料）
+├── schema.sql         ← 所有資料表 + 教室、物品初始資料（共用，各自在自己模組的區塊加表）
+├── seed_demo.sql      ← 測試資料：帳號、課程、排課、預約
+├── demo_accounts.py   ← demo 測試帳號（啟動時自動建立）
+├── create_admin.py    ← 另外建立管理員帳號
+├── errors.py          ← 共用錯誤頁（未登入、權限不足、找不到）
+├── migrations/        ← 開發時的舊檔，已併入 schema.sql，不用執行
 ├── requirements.txt   ← 需要的 Python 套件
 ├── .env.example       ← 設定檔範本
 ├── .env               ← 你自己的密碼（不會上傳，每人自己建）
@@ -345,14 +481,14 @@ se_final_demo/
 ```
 瀏覽器 http://127.0.0.1:8000    ← 使用者看到的網站
           ↓
-FastAPI（main.py、routes/）      ← 步驟 7 啟動的程式
+FastAPI（main.py、routes/）      ← 步驟 6 啟動的程式
           ↓
 PostgreSQL 資料庫 se_final       ← 存資料的地方
           ↑
 pgAdmin / Adminer / psql        ← 用來看資料表的工具（不是資料庫本身）
 ```
 
-- **資料庫在每個人自己的電腦上**，GitHub 只存程式碼，所以每人都要做步驟 6
+- **資料庫在每個人自己的電腦上**，GitHub 只存程式碼，所以每人都要做步驟 5
 - 「DB 共用」= 大家用同一份 `schema.sql`；demo 時用一台電腦跑整合版
 - 🪟 Windows 想看資料表：開 **pgAdmin 4** → Servers → PostgreSQL → Databases → `se_final` → Schemas → public → Tables
 
@@ -536,12 +672,14 @@ user = require_login(request, roles=("admin",))     # 不是管理員 → 擋下
 
 | 錯誤訊息 | 原因 | 解法 |
 |---|---|---|
-| `git` / `uv` 不是內部或外部命令（Windows）<br>`command not found`（Mac） | 沒安裝，或裝完沒重開 | 看步驟 1，裝完**關掉 VS Code 重開** |
-| `Repository not found` / `Permission denied` / `403` | 沒接受邀請，或登入成別的 GitHub 帳號 | 看步驟 3；Windows 到「認證管理員」→ Windows 認證 → 刪掉 `git:https://github.com` 再重新登入 |
-| `密碼錯誤` / `password authentication failed` | `.env` 密碼錯 | 看步驟 5 |
+| `git` / `uv` 不是內部或外部命令（Windows）<br>`command not found`（Mac） | 沒安裝，或裝完沒重開 | 看步驟 2（uv）或組員開發設定 1（Git），裝完**關掉終端機重開** |
+| `Repository not found` / `Permission denied` / `403` | 沒接受邀請，或登入成別的 GitHub 帳號 | 看組員開發設定 3；Windows 到「認證管理員」→ Windows 認證 → 刪掉 `git:https://github.com` 再重新登入 |
+| `密碼錯誤` / `password authentication failed` | `.env` 密碼錯 | 看步驟 4 |
 | `連不上 PostgreSQL` | PostgreSQL 沒裝或沒啟動 | 看步驟 1；🪟 Windows 開「服務」確認 `postgresql` 在執行中 |
-| `database "se_final" does not exist` | 沒建資料庫 | 看步驟 6 |
-| `KeyError: 'DATABASE_URL'` | 沒有 `.env` 檔 | 看步驟 5 |
-| `Please tell me who you are` | git 沒設定名字 | 看步驟 2 |
+| `database "se_final" does not exist` | 沒建資料庫 | 看步驟 5 |
+| `KeyError: 'DATABASE_URL'` | 沒有 `.env` 檔 | 看步驟 4 |
+| `Please tell me who you are` | git 沒設定名字 | 看組員開發設定 2 |
 | `Address already in use` | 網站已經在跑 | 去另一個終端機按 `Ctrl + C`，或關掉 VS Code 重開 |
 | 網頁改了沒變 | 瀏覽器快取 | `Ctrl + Shift + R`（Mac：`Cmd + Shift + R`）強制重新整理 |
+| 登入顯示帳號待審核 | 帳號還沒被核准（例如 `newuser`） | 用 `admin` 登入 → 帳號審核 → 核准 |
+| 週日曆、衝突清單是空的 | 沒有匯入測試資料 | 執行 `uv run --with-requirements requirements.txt python init_db.py --demo` |

@@ -1,5 +1,6 @@
 # init_db.py：建立資料庫 + 匯入 schema.sql（Mac / Windows 通用）
 # 用法：uv run --with-requirements requirements.txt python init_db.py
+#       加上 --demo 會再匯入 seed_demo.sql（展示用的帳號、課程、預約）
 import os
 import sys
 
@@ -35,6 +36,16 @@ try:
 			"SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename"
 		).fetchall()
 	print("✅ 已匯入 schema.sql，目前的資料表：", ", ".join(t[0] for t in tables))
+
+	# 3. 加上 --demo 時，匯入展示資料（可重複執行，不會重複新增）
+	if "--demo" in sys.argv:
+		with open("seed_demo.sql", encoding="utf-8") as f:
+			seed = f.read()
+		with psycopg.connect(url) as conn:
+			conn.execute(seed)
+			courses = conn.execute("SELECT COUNT(*) FROM courses").fetchone()[0]
+			bookings = conn.execute("SELECT COUNT(*) FROM bookings").fetchone()[0]
+		print(f"✅ 已匯入 seed_demo.sql，目前有 {courses} 門課程、{bookings} 筆預約")
 
 except psycopg.OperationalError as e:
 	msg = str(e)
