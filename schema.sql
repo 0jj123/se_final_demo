@@ -303,3 +303,23 @@ DELETE FROM rooms AS r
 WHERE r.code IN ('教A000', '教A001', '教A100', '教A301')
   AND NOT EXISTS (SELECT 1 FROM bookings AS b WHERE b.room_id = r.id)
   AND NOT EXISTS (SELECT 1 FROM course_schedules AS s WHERE s.room_id = r.id);
+
+-- ============================================================
+-- 模組二：借還身分確認與損壞紀錄（可重複執行，不影響既有資料）
+-- ============================================================
+-- 申請人學號、姓名（申請時填）；借出、歸還時管理員核對學生證輸入的學號
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS applicant_student_id VARCHAR(20);
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS applicant_name VARCHAR(50);
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS checkout_student_id VARCHAR(20);
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS return_student_id VARCHAR(20);
+-- 歸還時的損壞紀錄：pending 待處理、compensated 已賠償、repaired 已修好
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS damage_note TEXT;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS damage_status VARCHAR(20);
+ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_damage_status_check;
+ALTER TABLE bookings ADD CONSTRAINT bookings_damage_status_check
+    CHECK (damage_status IS NULL OR damage_status IN ('pending', 'compensated', 'repaired'));
+ALTER TABLE booking_items ADD COLUMN IF NOT EXISTS damaged_quantity INT NOT NULL DEFAULT 0;
+ALTER TABLE booking_items ADD COLUMN IF NOT EXISTS lost_quantity INT NOT NULL DEFAULT 0;
+ALTER TABLE booking_items DROP CONSTRAINT IF EXISTS booking_items_damage_check;
+ALTER TABLE booking_items ADD CONSTRAINT booking_items_damage_check
+    CHECK (damaged_quantity >= 0 AND lost_quantity >= 0 AND damaged_quantity + lost_quantity <= quantity);
