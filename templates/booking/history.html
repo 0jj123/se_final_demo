@@ -11,6 +11,7 @@
   .hs-chip:hover { background:#eef6f1; }
   .hs-chip.is-active { background:#183a37; border-color:#183a37; color:#fff; }
   .hs-result { margin:0 0 6px; color:#6b7a70; font-size:14px; }
+  .hs-warn { color:#9c463b !important; font-weight:700; }
 </style>
 
 <link rel="stylesheet" href="/static/booking/architecture_gallery.css?v=12">
@@ -107,7 +108,7 @@
     {% if q or status %}<p class="hs-result">找到 {{ bookings | length }} 筆　<a href="/booking/history">清除查詢</a></p>{% endif %}
     {% if bookings %}
     <div class="ag-table-scroll"><table class="ag-data-table ag-history-table">
-      <thead><tr><th>編號</th><th>教室</th><th>日期與時間</th><th>借用物品</th><th>審核</th><th>借還狀態</th><th>審核意見</th><th>操作</th></tr></thead>
+      <thead><tr><th>編號</th><th>教室</th><th>日期與時間</th><th>借用物品</th><th>審核</th><th>領取／歸還</th><th>審核意見</th><th>操作</th></tr></thead>
       <tbody>
       {% for booking in bookings %}
         <tr>
@@ -116,16 +117,20 @@
           <td><strong class="ag-mono">{{ booking.booking_date }} {{ ['星期一','星期二','星期三','星期四','星期五','星期六','星期日'][booking.booking_date.weekday()] }}</strong><span class="ag-cell-sub ag-mono">{{ booking.start_time.strftime('%H:%M') }} – {{ booking.end_time.strftime('%H:%M') }}</span></td>
           <td>{{ booking.items_summary or '無額外物品' }}</td>
           <td>
-            {% if booking.is_expired %}<span class="ag-status bk-status-expired">已逾期</span>
+            {% if booking.is_expired %}<span class="ag-status bk-status-expired">未審核已過期</span>
             {% elif booking.status == 'pending' %}<span class="ag-status ag-status-pending">待審核</span>
             {% elif booking.status == 'approved' %}<span class="ag-status ag-status-approved">已核准</span>
             {% elif booking.status == 'rejected' %}<span class="ag-status ag-status-rejected">已退件</span>
             {% elif booking.status == 'cancelled' %}<span class="ag-status bk-status-cancelled">已取消</span>{% endif %}
           </td>
           <td>
-            {% if booking.returned_at %}<span class="ag-status ag-status-returned">已歸還</span><span class="ag-cell-sub ag-mono">{{ booking.returned_at.strftime('%Y-%m-%d %H:%M') }}</span>
-            {% elif booking.checked_out_at %}<span class="ag-status ag-status-issued">已借出</span><span class="ag-cell-sub ag-mono">{{ booking.checked_out_at.strftime('%Y-%m-%d %H:%M') }}</span>
-            {% else %}<span class="ag-cell-muted">尚未借出</span>{% endif %}
+            {# 以借用人的角度描述：領取了沒、還了沒 #}
+            {% if booking.returned_at %}<span class="ag-status ag-status-returned">已歸還</span><span class="ag-cell-sub ag-mono">歸還 {{ booking.returned_at.strftime('%m/%d %H:%M') }}</span>
+              {% if booking.damage_status == 'pending' %}<span class="ag-cell-sub hs-warn">有物品損壞或遺失，請聯絡系辦處理</span>{% endif %}
+            {% elif booking.checked_out_at %}<span class="ag-status ag-status-issued">已領取・待歸還</span><span class="ag-cell-sub ag-mono">領取 {{ booking.checked_out_at.strftime('%m/%d %H:%M') }}</span>
+              {% if booking.is_overdue %}<span class="ag-cell-sub hs-warn">已超過使用時間，請盡快歸還</span>{% endif %}
+            {% elif booking.status == 'approved' %}<span class="ag-cell-muted">尚未領取</span>
+            {% else %}<span class="ag-cell-muted">—</span>{% endif %}
           </td>
           <td class="ag-comment">{{ booking.review_comment or '—' }}</td>
           <td class="bk-history-actions">

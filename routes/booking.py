@@ -699,8 +699,8 @@ async def resolve_damage(request: Request, conn=Depends(getDB)):
 
 # 7. 我的借用紀錄
 HISTORY_STATUS_LABELS = {
-    "pending": "待審核", "approved": "已核准", "out": "借出中", "returned": "已歸還",
-    "cancelled": "已取消", "rejected": "已退件", "expired": "已逾期",
+    "pending": "待審核", "approved": "待領取", "out": "待歸還", "returned": "已歸還",
+    "cancelled": "已取消", "rejected": "已退件", "expired": "未審核已過期",
 }
 
 @router.get("/history")
@@ -710,7 +710,7 @@ async def booking_history(request: Request, q: str = "", status: str = "", conn=
         await cur.execute("""
             SELECT b.id, b.room_id, r.code AS room_code, r.name AS room_name,
                    b.booking_date, b.start_time, b.end_time, b.status,
-                   b.review_comment, b.checked_out_at, b.returned_at,
+                   b.review_comment, b.checked_out_at, b.returned_at, b.damage_status,
                    COALESCE((
                        SELECT STRING_AGG(i.name || ' × ' || bi.quantity::TEXT, '、' ORDER BY i.name)
                        FROM booking_items bi JOIN items i ON bi.item_id = i.id
@@ -731,6 +731,11 @@ async def booking_history(request: Request, q: str = "", status: str = "", conn=
             booking["status"] == "approved"
             and booking["checked_out_at"] is None
             and 0 < hours_until_booking(booking["booking_date"], booking["start_time"]) < APPROVED_CANCEL_HOURS
+        )
+        # 已領取但超過使用時間還沒歸還：提醒使用者盡快歸還
+        booking["is_overdue"] = (
+            booking["checked_out_at"] is not None and booking["returned_at"] is None
+            and booking_start_at(booking["booking_date"], booking["end_time"]) < taipei_now()
         )
         # 查詢用的狀態分類
         if booking["is_expired"]:
