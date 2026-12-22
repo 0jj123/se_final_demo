@@ -6,12 +6,33 @@
 
 ## 📋 分工
 
-| 模組 | 負責人 | 你的分支名稱 | 你只改這些檔案 |
+| 模組 | 負責人 | 使用的分支 | 主要檔案 |
 |---|---|---|---|
-| 共用：帳號註冊、審核、登入 | | `feature/auth` | `routes/auth.py`、`templates/auth/` |
-| 模組一：管院空間查詢 | | `feature/space` | `routes/space.py`、`templates/space/` |
-| 模組二：空間/物品預約借用 | | `feature/booking` | `routes/booking.py`、`templates/booking/` |
-| 模組三：志願排課 | | `feature/schedule` | `routes/schedule.py`、`templates/schedule/` |
+| 共用：專案骨架、資料庫初始化 | JJJ | `jj` | `main.py`、`db.py`、`init_db.py`、`schema.sql` |
+| 共用：帳號註冊、審核、登入 | JJJ、anita | `feature/auth`、`feature/booking` | `routes/auth.py`、`templates/auth/` |
+| 模組一：空間查詢與教室平面圖 | yuanchi | `feature/space-*` | `routes/space.py`、`routes/space_map.py`、`templates/space/` |
+| 模組二：空間／物品預約借用 | anita（yuanchi 協助預約管理改版） | `feature/booking` | `routes/booking.py`、`templates/booking/` |
+| 模組三：排課 | JJJ | `jj` | `routes/schedule.py`、`templates/schedule/` |
+| 全站美編 | anita、JJJ | | `static/css/common.css`、`templates/base.html`、`templates/index.html` |
+
+### 各組員負責內容
+
+**yuanchi（GitHub：yuanqiz827）**
+- 模組一全部：教室查詢（搜尋、樓層／容量／可用時間篩選、即時狀態）、教室詳細頁（本週使用狀況、教室位置、360° 全景）、管院平面圖、教室管理（設備、照片上傳、拖曳設定位置、借用狀況與資料待補統計）。
+- 共用錯誤頁（`errors.py`）：未登入導向登入並回到原頁、權限不足與找不到資料的提示頁。
+- 協助模組二預約管理改版：卡片式介面、借還學號核對、物品庫存與數量規則、損壞處理、借用紀錄查詢。
+- README 模組一、模組二說明。
+
+**anita（GitHub：李關關）**
+- 模組二全部：預約週曆、借用物品選擇、預約申請、管理員審核、借出歸還、個人借用紀錄、修改與取消預約、提前預約時間限制。
+- 帳號註冊、登入介面與帳號審核流程。
+- 全站美編統一風格（首頁、登入註冊、管理頁面），以及排課介面優化。
+
+**JJJ（GitHub：0jj123）**
+- 專案骨架、資料庫初始化、demo 測試帳號、未登入導向登入頁。
+- 模組三全部：課程與上課時段新增修改刪除、每週／隔週固定時段、排課週日曆（拖拉修改時間）、排課衝突清單。
+- 排課與預約整合：雙向檢查撞期。
+- 平面圖教室外框、教室資料整理（只保留 34 間管院教室、教室照片）、共用樣式 `common.css`。
 
 > ⚠️ **只改自己模組的檔案。** 其他檔案要改之前，先在群組說。
 

@@ -1,4 +1,4 @@
-# 模組三：志願排課
+# 模組三：排課
 from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Request, Depends, HTTPException
@@ -655,7 +655,7 @@ async def create_slot(request: Request, course_id: int, conn=Depends(getDB)):
 	if error:
 		return await slot_form_page(request, conn, course, None, values, error)
 
-	# 志願排課：撞課仍可存檔，但提醒使用者；最後由管理員在衝突清單處理
+	# 排課：撞課仍可存檔，但提醒使用者；最後由管理員在衝突清單處理
 	dates = semester_dates(data["weekday"], data["frequency"])
 	conflicts = await find_conflicts(conn, course["teacher_id"], data["room_id"],
 		dates, data["start_time"], data["end_time"])

@@ -356,7 +356,7 @@ a:hover { color: var(--ui-primary-hover); }
 .ui-btn {
   letter-spacing: .012em;
   min-height: 44px;
-  border-radius: 3px;
+  border-radius: 999px;  /* 全站按鈕統一圓角，和空間查詢、預約頁一致 */
 }
 .ui-btn:focus-visible, .app-nav-link:focus-visible,
 .ui-link-card:focus-visible { outline: 2px solid #82aa8c; outline-offset: 3px; }
