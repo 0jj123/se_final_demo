@@ -1,5 +1,7 @@
 # 管院空間與排課系統（軟工期末專案）
 
+🔗 **專案倉庫**：https://github.com/0jj123/se_final_demo
+
 使用技術：**FastAPI**（Python 網站框架）+ **PostgreSQL**（資料庫）
 
 ---
