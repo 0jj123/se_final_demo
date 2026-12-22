@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "schedule/_common.html" as ui %}
-{% block title %}志願排課{% endblock %}
+{% block title %}排課{% endblock %}
 {% block content %}
 <style>
   /* 管理時段：沿用淺米黃色，外形與左側「未排時段」標籤一致。 */
@@ -144,7 +144,7 @@
 </style>
 {% if denied_message %}
 <section class="page-hero page-hero--schedule">
-	<h1>志願排課</h1>
+	<h1>排課</h1>
 	<div class="page-hero-actions">
 		<a href="/schedule/courses/new" data-denied>＋ 新增課程</a>
 	</div>
@@ -219,7 +219,7 @@
 				{% elif c.id not in weekly_slots %}<span class="ui-tag ui-tag-muted">未排時段</span>
 				{% else %}<span class="ui-tag ui-tag-ok">正常</span>{% endif %}
 			</td>
-			<td><a class="schedule-manage-btn" href="/schedule/courses/{{ c.id }}">管理時段</a></td>
+			<td><a class="ui-btn ui-btn-sm" href="/schedule/courses/{{ c.id }}">管理時段</a></td>
 		</tr>
 	{% endfor %}
 	</tbody>
