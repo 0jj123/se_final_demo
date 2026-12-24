@@ -16,19 +16,6 @@
 
 ---
 
-## 📋 分工
-
-| 模組 | 負責人 | 你的分支名稱 | 你只改這些檔案 |
-|---|---|---|---|
-| 共用：帳號註冊、審核、登入 | | `feature/auth` | `routes/auth.py`、`templates/auth/` |
-| 模組一：管院空間查詢 | | `feature/space` | `routes/space.py`、`templates/space/` |
-| 模組二：空間/物品預約借用 | | `feature/booking` | `routes/booking.py`、`templates/booking/` |
-| 模組三：排課 | | `feature/schedule` | `routes/schedule.py`、`templates/schedule/` |
-
-> ⚠️ **只改自己模組的檔案。** 其他檔案要改之前，先在群組說。
-
----
-
 ## 💻 在哪裡打指令？
 
 | 電腦 | 打開方式 |
@@ -322,7 +309,7 @@ code se_final_demo
 
 > 分支 = 你自己的工作區，在裡面改東西不會影響別人。
 
-1. 建立並切換到你的分支（**名稱看最上面分工表**，下面以 `feature/booking` 為例）：
+1. 建立並切換到你的分支（名稱用 `feature/功能名稱`，下面以 `feature/booking` 為例）：
    ```bash
    git checkout -b feature/booking
    ```
